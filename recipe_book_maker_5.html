@@ -1,0 +1,3250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Recipe Book Maker — Dark Bistro Kitchen Edition</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        serif: ['"Playfair Display"', 'Georgia', 'serif'],
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                    },
+                    colors: {
+                        bistro: {
+                            canvas: '#111317',
+                            panel: '#191c22',
+                            card: '#20242c',
+                            elevated: '#272c36',
+                            border: '#2f3542',
+                        },
+                        brass: {
+                            DEFAULT: '#c5a856',
+                            antique: '#a88b42',
+                            bronze: '#b88f4a',
+                            muted: 'rgba(197, 168, 86, 0.22)',
+                        },
+                        yellowtip: {
+                            DEFAULT: '#e8ca58',
+                            bright: '#f0d568',
+                        },
+                        ivory: '#f3f1ea',
+                        slatecopy: '#9da3ae',
+                    }
+                }
+            }
+        };
+    </script>
+    <style id="app-custom-styles">
+        :root {
+            --bg-canvas: #111317;
+            --bg-panel: #191c22;
+            --bg-card: #20242c;
+            --border-subtle: #2f3542;
+            --brass: #c5a856;
+            --bronze: #b88f4a;
+            --gold-yellow: #e8ca58;
+            --gold-bright: #f0d568;
+            --ivory: #f3f1ea;
+        }
+        * { box-sizing: border-box; }
+        body {
+            background-color: var(--bg-canvas);
+            color: var(--ivory);
+            font-family: 'Inter', system-ui, sans-serif;
+            -webkit-font-smoothing: antialiased;
+        }
+        .brass-gradient {
+            background: linear-gradient(135deg, #f0d568 0%, #e8ca58 48%, #c5a856 82%, #b88f4a 100%);
+            color: #14161a;
+        }
+        .brass-gradient:hover {
+            filter: brightness(1.06);
+        }
+        .hairline-brass {
+            border-color: rgba(197, 168, 86, 0.28);
+        }
+        .custom-scroll::-webkit-scrollbar {
+            width: 7px;
+            height: 7px;
+        }
+        .custom-scroll::-webkit-scrollbar-track {
+            background: rgba(17, 19, 23, 0.5);
+        }
+        .custom-scroll::-webkit-scrollbar-thumb {
+            background: rgba(197, 168, 86, 0.35);
+            border-radius: 999px;
+        }
+        .custom-scroll::-webkit-scrollbar-thumb:hover {
+            background: rgba(232, 202, 88, 0.55);
+        }
+        .cook-step-active {
+            border-color: #e8ca58 !important;
+            background: linear-gradient(135deg, rgba(232, 202, 88, 0.12), rgba(184, 143, 74, 0.08)) !important;
+            box-shadow: 0 0 0 1px rgba(232, 202, 88, 0.35);
+        }
+        .timer-ringing {
+            animation: pulseGold 1.1s infinite ease-in-out;
+        }
+        @keyframes pulseGold {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(232, 202, 88, 0.55); border-color: #f0d568; }
+            50% { box-shadow: 0 0 0 8px rgba(232, 202, 88, 0); border-color: #b88f4a; }
+        }
+        /* Landscape Phone & Tablet Cook Mode Split Screen */
+        @media (orientation: landscape) and (max-height: 620px) {
+            #cook-header { padding-top: 0.45rem; padding-bottom: 0.45rem; }
+            #cook-columns { grid-template-columns: 38% 62%; }
+        }
+        /* Print Styles for Ink-Friendly Cookbook */
+        @media print {
+            body { background: #ffffff !important; color: #111111 !important; }
+            #app-shell, #timer-dock, #toast-container, .no-print { display: none !important; }
+            #print-book-area { display: block !important; color: #111111 !important; background: #ffffff !important; }
+            .print-page-break { page-break-before: always; break-before: page; }
+        }
+    </style>
+</head>
+<body class="min-h-screen bg-bistro-canvas text-ivory selection:bg-yellowtip/30 selection:text-ivory">
+
+    <!-- Main Application Shell -->
+    <div id="app-shell" class="flex min-h-screen relative">
+
+        <!-- Mobile Sidebar Backdrop -->
+        <div id="mobile-sidebar-backdrop" onclick="toggleMobileSidebar(false)" class="fixed inset-0 bg-black/70 z-30 hidden lg:hidden backdrop-blur-xs"></div>
+
+        <!-- Sidebar Navigation -->
+        <aside id="sidebar" class="fixed lg:sticky top-0 left-0 z-40 h-screen w-72 bg-bistro-panel border-r border-bistro-border flex flex-col transform -translate-x-full lg:translate-x-0 transition-transform duration-200 ease-out">
+            <!-- Brand Header -->
+            <div class="p-5 border-b border-bistro-border flex items-center justify-between">
+                <div>
+                    <div class="flex items-center gap-2">
+                        <span class="text-xl">📖</span>
+                        <h1 class="font-serif text-xl font-bold tracking-tight text-ivory">Dark Bistro</h1>
+                    </div>
+                    <p class="text-[11px] uppercase tracking-[0.18em] text-brass mt-0.5">Recipe Book Maker · UK</p>
+                </div>
+                <button onclick="toggleMobileSidebar(false)" class="lg:hidden p-1.5 rounded-lg text-slatecopy hover:text-ivory hover:bg-bistro-card" aria-label="Close menu">✕</button>
+            </div>
+
+            <!-- Primary Action -->
+            <div class="p-4 border-b border-bistro-border space-y-2">
+                <button onclick="openAddModal('extract')" class="w-full py-2.5 px-4 rounded-xl brass-gradient font-semibold text-sm shadow-lg shadow-black/30 flex items-center justify-center gap-2 transition active:scale-[0.99]">
+                    <span>＋</span> Add / Import Recipe
+                </button>
+                <button onclick="openShoppingModal()" class="w-full py-2 px-3.5 rounded-xl bg-bistro-card hover:bg-bistro-elevated border border-bistro-border hover:border-brass/40 text-ivory text-xs font-medium flex items-center justify-between transition">
+                    <span class="flex items-center gap-2"><span>🛒</span> Shopping List</span>
+                    <span id="sidebar-shop-count" class="px-2 py-0.5 rounded-full bg-bistro-canvas text-yellowtip text-[11px] font-semibold border border-brass/30">0</span>
+                </button>
+            </div>
+
+            <!-- Category Menu -->
+            <nav class="flex-1 overflow-y-auto custom-scroll p-3 space-y-1">
+                <p class="px-3 pt-1 pb-1.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-slatecopy/80">Menu</p>
+
+                <button data-cat="All" onclick="selectCategory('All')" class="nav-cat-btn w-full flex items-center justify-between px-3 py-2 rounded-xl text-sm font-medium transition">
+                    <span class="flex items-center gap-2.5"><span>🍽️</span> All Recipes</span>
+                    <span id="count-All" class="text-xs px-2 py-0.5 rounded-full bg-bistro-canvas text-slatecopy">0</span>
+                </button>
+                <button data-cat="Breakfast" onclick="selectCategory('Breakfast')" class="nav-cat-btn w-full flex items-center justify-between px-3 py-2 rounded-xl text-sm font-medium transition">
+                    <span class="flex items-center gap-2.5"><span>🥞</span> Breakfast</span>
+                    <span id="count-Breakfast" class="text-xs px-2 py-0.5 rounded-full bg-bistro-canvas text-slatecopy">0</span>
+                </button>
+                <button data-cat="Brunch" onclick="selectCategory('Brunch')" class="nav-cat-btn w-full flex items-center justify-between px-3 py-2 rounded-xl text-sm font-medium transition">
+                    <span class="flex items-center gap-2.5"><span>🍳</span> Brunch</span>
+                    <span id="count-Brunch" class="text-xs px-2 py-0.5 rounded-full bg-bistro-canvas text-slatecopy">0</span>
+                </button>
+                <button data-cat="Lunch" onclick="selectCategory('Lunch')" class="nav-cat-btn w-full flex items-center justify-between px-3 py-2 rounded-xl text-sm font-medium transition">
+                    <span class="flex items-center gap-2.5"><span>🥪</span> Lunch</span>
+                    <span id="count-Lunch" class="text-xs px-2 py-0.5 rounded-full bg-bistro-canvas text-slatecopy">0</span>
+                </button>
+                <button data-cat="Starters" onclick="selectCategory('Starters')" class="nav-cat-btn w-full flex items-center justify-between px-3 py-2 rounded-xl text-sm font-medium transition">
+                    <span class="flex items-center gap-2.5"><span>🥗</span> Starters</span>
+                    <span id="count-Starters" class="text-xs px-2 py-0.5 rounded-full bg-bistro-canvas text-slatecopy">0</span>
+                </button>
+                <button data-cat="Mains" onclick="selectCategory('Mains')" class="nav-cat-btn w-full flex items-center justify-between px-3 py-2 rounded-xl text-sm font-medium transition">
+                    <span class="flex items-center gap-2.5"><span>🥩</span> Mains</span>
+                    <span id="count-Mains" class="text-xs px-2 py-0.5 rounded-full bg-bistro-canvas text-slatecopy">0</span>
+                </button>
+                <button data-cat="Desserts" onclick="selectCategory('Desserts')" class="nav-cat-btn w-full flex items-center justify-between px-3 py-2 rounded-xl text-sm font-medium transition">
+                    <span class="flex items-center gap-2.5"><span>🍮</span> Desserts</span>
+                    <span id="count-Desserts" class="text-xs px-2 py-0.5 rounded-full bg-bistro-canvas text-slatecopy">0</span>
+                </button>
+                <button data-cat="Snacks" onclick="selectCategory('Snacks')" class="nav-cat-btn w-full flex items-center justify-between px-3 py-2 rounded-xl text-sm font-medium transition">
+                    <span class="flex items-center gap-2.5"><span>🥨</span> Snacks</span>
+                    <span id="count-Snacks" class="text-xs px-2 py-0.5 rounded-full bg-bistro-canvas text-slatecopy">0</span>
+                </button>
+                <button data-cat="Drinks" onclick="selectCategory('Drinks')" class="nav-cat-btn w-full flex items-center justify-between px-3 py-2 rounded-xl text-sm font-medium transition">
+                    <span class="flex items-center gap-2.5"><span>🍸</span> Drinks</span>
+                    <span id="count-Drinks" class="text-xs px-2 py-0.5 rounded-full bg-bistro-canvas text-slatecopy">0</span>
+                </button>
+
+                <!-- Expandable Baking Submenu -->
+                <div class="pt-1">
+                    <button onclick="toggleBakingMenu()" class="w-full flex items-center justify-between px-3 py-2 rounded-xl text-sm font-medium text-ivory/90 hover:bg-bistro-card transition">
+                        <span class="flex items-center gap-2.5"><span>🥐</span> Baking</span>
+                        <span class="flex items-center gap-1.5">
+                            <span id="count-Baking" class="text-xs px-2 py-0.5 rounded-full bg-bistro-canvas text-slatecopy">0</span>
+                            <span id="baking-chevron" class="text-xs text-brass transition-transform duration-150">▾</span>
+                        </span>
+                    </button>
+                    <div id="baking-submenu" class="mt-1 ml-4 pl-3 border-l border-bistro-border space-y-1">
+                        <button data-cat="Bread" onclick="selectCategory('Bread')" class="nav-cat-btn w-full flex items-center justify-between px-3 py-1.5 rounded-lg text-xs font-medium transition">
+                            <span class="flex items-center gap-2"><span>🍞</span> Bread</span>
+                            <span id="count-Bread" class="text-[11px] text-slatecopy">0</span>
+                        </button>
+                        <button data-cat="Cakes" onclick="selectCategory('Cakes')" class="nav-cat-btn w-full flex items-center justify-between px-3 py-1.5 rounded-lg text-xs font-medium transition">
+                            <span class="flex items-center gap-2"><span>🎂</span> Cakes</span>
+                            <span id="count-Cakes" class="text-[11px] text-slatecopy">0</span>
+                        </button>
+                        <button data-cat="Cookies" onclick="selectCategory('Cookies')" class="nav-cat-btn w-full flex items-center justify-between px-3 py-1.5 rounded-lg text-xs font-medium transition">
+                            <span class="flex items-center gap-2"><span>🍪</span> Cookies</span>
+                            <span id="count-Cookies" class="text-[11px] text-slatecopy">0</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Export & Publish Tools -->
+                <div class="pt-4 mt-3 border-t border-bistro-border space-y-1.5">
+                    <p class="px-3 pb-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-brass/90">Export &amp; Publish</p>
+                    <button onclick="exportStandaloneHTML()" class="w-full text-left px-3 py-2 rounded-xl bg-bistro-card/80 hover:bg-bistro-elevated border border-brass/30 text-xs font-semibold text-yellowtip flex items-center gap-2 transition">
+                        <span>🌐</span> Export Full App (index.html)
+                    </button>
+                    <button onclick="copyStandaloneHTML()" class="w-full text-left px-3 py-2 rounded-xl bg-bistro-card/60 hover:bg-bistro-elevated border border-bistro-border text-xs text-ivory/90 flex items-center gap-2 transition">
+                        <span>📋</span> Copy Full App Code (GitHub)
+                    </button>
+                    <button onclick="printRecipeBook()" class="w-full text-left px-3 py-1.5 rounded-lg hover:bg-bistro-card text-xs text-slatecopy hover:text-ivory flex items-center gap-2 transition">
+                        <span>🖨️</span> Printable Recipe Book (PDF)
+                    </button>
+                    <button onclick="exportAllTxt()" class="w-full text-left px-3 py-1.5 rounded-lg hover:bg-bistro-card text-xs text-slatecopy hover:text-ivory flex items-center gap-2 transition">
+                        <span>📄</span> Export All Recipes (.TXT)
+                    </button>
+                    <div class="grid grid-cols-2 gap-1.5 pt-1">
+                        <button onclick="exportJsonBackup()" class="px-2.5 py-1.5 rounded-lg bg-bistro-canvas hover:bg-bistro-card border border-bistro-border text-[11px] text-slatecopy hover:text-ivory transition">💾 Save JSON</button>
+                        <label class="px-2.5 py-1.5 rounded-lg bg-bistro-canvas hover:bg-bistro-card border border-bistro-border text-[11px] text-slatecopy hover:text-ivory text-center cursor-pointer transition">
+                            📂 Restore
+                            <input type="file" accept=".json" onchange="importJsonBackup(event)" class="hidden">
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Settings & Demo Reset -->
+                <div class="pt-3 mt-2 border-t border-bistro-border space-y-1.5">
+                    <button onclick="openSettingsModal()" class="w-full text-left px-3 py-1.5 rounded-lg hover:bg-bistro-card text-xs text-slatecopy hover:text-ivory flex items-center justify-between transition">
+                        <span class="flex items-center gap-2"><span>⚙️</span> AI Settings (Optional Key)</span>
+                        <span id="api-key-status-dot" class="w-2 h-2 rounded-full bg-slatecopy/40"></span>
+                    </button>
+                    <button id="clear-demo-btn" onclick="clearDemoRecipes()" class="w-full text-left px-3 py-1.5 rounded-lg hover:bg-red-950/40 text-[11px] text-slatecopy hover:text-red-300 flex items-center gap-2 transition">
+                        <span>🧹</span> Clear Preloaded Demo Recipes
+                    </button>
+                </div>
+            </nav>
+        </aside>
+
+        <!-- Main Content Area -->
+        <main class="flex-1 min-w-0 flex flex-col">
+            <!-- Top Bar -->
+            <header class="sticky top-0 z-20 bg-bistro-canvas/95 backdrop-blur-md border-b border-bistro-border px-4 sm:px-6 lg:px-8 py-3.5">
+                <div class="max-w-6xl mx-auto flex flex-col gap-3">
+                    <div class="flex items-center gap-3">
+                        <button onclick="toggleMobileSidebar(true)" class="lg:hidden p-2 rounded-xl bg-bistro-card border border-bistro-border text-ivory" aria-label="Open menu">☰</button>
+
+                        <!-- Search Box + Mode Toggle -->
+                        <div class="flex-1 flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                            <div class="relative flex-1">
+                                <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slatecopy text-sm">🔍</span>
+                                <input id="search-input" type="text" oninput="handleSearchInput()" placeholder="Search recipes, Chicken, Cajun, Chimichurri..." class="w-full pl-10 pr-9 py-2.5 rounded-xl bg-bistro-panel border border-bistro-border focus:border-yellowtip/70 focus:outline-none text-sm text-ivory placeholder:text-slatecopy/70 transition">
+                                <button id="clear-search-btn" onclick="clearSearch()" class="hidden absolute right-3 top-1/2 -translate-y-1/2 text-slatecopy hover:text-ivory text-xs">✕</button>
+                            </div>
+
+                            <!-- Search Scope Toggle -->
+                            <div class="flex items-center bg-bistro-panel border border-bistro-border rounded-xl p-1 shrink-0">
+                                <button id="mode-main-btn" onclick="setSearchMode('main')" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition">Main Elements</button>
+                                <button id="mode-all-btn" onclick="setSearchMode('all')" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition">All Ingredients</button>
+                            </div>
+
+                            <!-- Collapsible "In the Mood For..." Dropdown Button -->
+                            <div class="relative shrink-0">
+                                <button id="mood-dropdown-btn" onclick="toggleMoodDropdown()" class="w-full sm:w-auto px-3.5 py-2.5 rounded-xl bg-bistro-panel hover:bg-bistro-card border border-bistro-border hover:border-brass/50 text-xs font-semibold text-ivory flex items-center justify-center gap-2 transition">
+                                    <span>✨</span>
+                                    <span>In the Mood For...</span>
+                                    <span id="mood-active-badge" class="hidden px-1.5 py-0.5 rounded-full bg-yellowtip text-bistro-canvas text-[10px] font-bold">0</span>
+                                    <span id="mood-chevron" class="text-brass transition-transform">▾</span>
+                                </button>
+
+                                <!-- Dropdown Panel -->
+                                <div id="mood-dropdown-panel" class="hidden absolute right-0 mt-2 w-80 sm:w-[28rem] max-w-[calc(100vw-2rem)] bg-bistro-panel border border-brass/35 rounded-2xl shadow-2xl shadow-black/70 p-4 z-30">
+                                    <div class="flex items-center justify-between mb-3">
+                                        <span class="text-xs font-semibold uppercase tracking-[0.14em] text-brass">Filter by Craving</span>
+                                        <button onclick="clearMoodFilters()" class="text-[11px] text-slatecopy hover:text-yellowtip transition">Clear all</button>
+                                    </div>
+                                    <div class="space-y-3.5 max-h-80 overflow-y-auto custom-scroll pr-1">
+                                        <div>
+                                            <p class="text-[11px] font-semibold uppercase tracking-wider text-yellowtip/90 mb-2">Main Components</p>
+                                            <div id="mood-hero-chips" class="flex flex-wrap gap-1.5"></div>
+                                        </div>
+                                        <div class="pt-2.5 border-t border-bistro-border">
+                                            <p class="text-[11px] font-semibold uppercase tracking-wider text-slatecopy mb-2">Flavours &amp; Vibes</p>
+                                            <div id="mood-flavor-chips" class="flex flex-wrap gap-1.5"></div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Active Mood Filter Pills (shown when filters active) -->
+                    <div id="active-mood-bar" class="hidden flex flex-wrap items-center gap-1.5 text-xs">
+                        <span class="text-slatecopy text-[11px] mr-1">Active:</span>
+                        <div id="active-mood-pills" class="flex flex-wrap gap-1.5"></div>
+                    </div>
+                </div>
+            </header>
+
+            <!-- Recipe Grid Area -->
+            <div class="flex-1 px-4 sm:px-6 lg:px-8 py-6">
+                <div class="max-w-6xl mx-auto">
+
+                    <!-- Pending Bookmarks Auto-Fetch Banner -->
+                    <div id="pending-bookmarks-banner" class="hidden mb-5 p-4 rounded-2xl bg-bistro-panel border border-brass/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div class="flex-1">
+                            <p id="pending-bookmarks-text" class="text-sm font-medium text-ivory"></p>
+                            <p class="text-xs text-slatecopy mt-0.5">Fetch full UK Metric ingredients &amp; method automatically from your saved links.</p>
+                            <div id="batch-progress-wrap" class="hidden mt-2.5">
+                                <div class="flex justify-between text-[11px] text-yellowtip mb-1">
+                                    <span id="batch-progress-label">Fetching...</span>
+                                    <span id="batch-progress-count">0 / 0</span>
+                                </div>
+                                <div class="w-full h-1.5 bg-bistro-canvas rounded-full overflow-hidden">
+                                    <div id="batch-progress-fill" class="h-full brass-gradient transition-all duration-300" style="width: 0%"></div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-2 shrink-0">
+                            <button id="batch-fetch-btn" onclick="fetchAllPendingBookmarks()" class="px-4 py-2 rounded-xl brass-gradient text-xs font-semibold shadow transition">✨ Fetch Full Recipes</button>
+                            <button id="batch-stop-btn" onclick="stopBatchFetch()" class="hidden px-4 py-2 rounded-xl bg-red-900/60 hover:bg-red-800/70 border border-red-500/40 text-red-100 text-xs font-semibold transition">⏹ Stop</button>
+                        </div>
+                    </div>
+
+                    <!-- Section Heading -->
+                    <div class="flex flex-wrap items-end justify-between gap-2 mb-5">
+                        <div>
+                            <h2 id="view-heading" class="font-serif text-2xl sm:text-3xl font-bold text-ivory">All Recipes</h2>
+                            <p id="view-subheading" class="text-xs text-slatecopy mt-1">UK Metric measurements · Click any recipe to view or launch Cook Mode</p>
+                        </div>
+                        <div class="flex items-center gap-2.5">
+                            <button id="auto-cook-toggle" type="button" onclick="toggleAutoCookMode()" class="px-3 py-1.5 rounded-xl bg-bistro-panel hover:bg-bistro-card border border-bistro-border text-xs font-semibold text-slatecopy flex items-center gap-1.5 transition" title="When ON, tapping any recipe card opens straight into Cook Mode">
+                                <span>🔥</span>
+                                <span id="auto-cook-label">Direct Cook: OFF</span>
+                            </button>
+                            <span id="result-count-label" class="text-xs text-brass font-medium"></span>
+                        </div>
+                    </div>
+
+                    <!-- Recipe Cards Grid -->
+                    <div id="recipe-grid" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-5"></div>
+
+                    <!-- Empty State -->
+                    <div id="empty-state" class="hidden py-16 text-center bg-bistro-panel/50 border border-dashed border-bistro-border rounded-2xl">
+                        <p class="text-3xl mb-2">🍽️</p>
+                        <h3 class="font-serif text-xl font-semibold text-ivory">No matching recipes found</h3>
+                        <p class="text-xs text-slatecopy mt-1 max-w-md mx-auto">Try switching to <strong>All Ingredients</strong>, clearing your mood filters, or adding a new recipe.</p>
+                        <button onclick="resetAllFilters()" class="mt-4 px-4 py-2 rounded-xl bg-bistro-card hover:bg-bistro-elevated border border-brass/40 text-xs font-semibold text-yellowtip transition">Reset Filters</button>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- ADD / IMPORT / EDIT RECIPE MODAL                          -->
+    <!-- ========================================================= -->
+    <div id="add-modal" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5">
+        <div class="bg-bistro-panel border border-brass/35 rounded-2xl w-full max-w-2xl max-h-[92vh] flex flex-col shadow-2xl overflow-hidden">
+            <div class="px-5 py-4 border-b border-bistro-border flex items-center justify-between">
+                <div>
+                    <h2 id="add-modal-title" class="font-serif text-xl font-bold text-ivory">Add / Import Recipe</h2>
+                    <p class="text-xs text-slatecopy mt-0.5">All imports automatically convert to <span class="text-yellowtip font-medium">🇬🇧 UK Metric (g, ml, °C)</span></p>
+                </div>
+                <button onclick="closeAddModal()" class="p-1.5 rounded-lg text-slatecopy hover:text-ivory hover:bg-bistro-card">✕</button>
+            </div>
+
+            <!-- Modal Tabs -->
+            <div id="add-modal-tabs" class="flex border-b border-bistro-border px-5 pt-2 gap-1 bg-bistro-canvas/40">
+                <button id="tab-btn-extract" onclick="switchAddTab('extract')" class="add-tab-btn px-4 py-2 text-xs font-semibold rounded-t-xl border-b-2 transition">✨ Smart Extract</button>
+                <button id="tab-btn-manual" onclick="switchAddTab('manual')" class="add-tab-btn px-4 py-2 text-xs font-semibold rounded-t-xl border-b-2 transition">✍️ Manual Entry</button>
+                <button id="tab-btn-bookmarks" onclick="switchAddTab('bookmarks')" class="add-tab-btn px-4 py-2 text-xs font-semibold rounded-t-xl border-b-2 transition">🔖 Import Bookmarks (.html)</button>
+            </div>
+
+            <div class="flex-1 overflow-y-auto custom-scroll p-5">
+                <!-- TAB 1: SMART EXTRACT -->
+                <div id="tab-extract" class="space-y-4">
+                    <div class="p-3.5 rounded-xl bg-bistro-card/70 border border-brass/25 text-xs text-slatecopy flex items-start justify-between gap-3">
+                        <p>Paste a <strong class="text-ivory">recipe webpage text / video transcript</strong> (most accurate — preserves sub-recipes like pastes &amp; sauces) or enter a <strong class="text-ivory">website link</strong> below.</p>
+                        <span class="shrink-0 px-2 py-0.5 rounded-full bg-bistro-canvas border border-brass/40 text-yellowtip text-[10px] font-semibold">UK Metric: ON</span>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold uppercase tracking-wider text-brass mb-1.5">Recipe Link (Optional)</label>
+                        <input id="extract-url" type="text" placeholder="https://www.bbcgoodfood.com/recipes/..." class="w-full px-3.5 py-2.5 rounded-xl bg-bistro-canvas border border-bistro-border focus:border-yellowtip focus:outline-none text-sm text-ivory">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold uppercase tracking-wider text-brass mb-1.5">Paste Recipe Text or Video Transcript</label>
+                        <textarea id="extract-raw" rows="7" placeholder="Tip: Press Ctrl+A and Ctrl+C on any recipe page and paste it here — ads and comments are ignored automatically, and sub-recipes stay intact..." class="w-full px-3.5 py-2.5 rounded-xl bg-bistro-canvas border border-bistro-border focus:border-yellowtip focus:outline-none text-sm text-ivory custom-scroll"></textarea>
+                    </div>
+
+                    <button id="run-extract-btn" onclick="runSmartExtract()" class="w-full py-3 rounded-xl brass-gradient font-semibold text-sm shadow-lg flex items-center justify-center gap-2 transition">
+                        <span>✨</span> Extract &amp; Convert to UK Metric
+                    </button>
+                </div>
+
+                <!-- TAB 2: MANUAL ENTRY / REVIEW -->
+                <div id="tab-manual" class="hidden space-y-4">
+                    <input type="hidden" id="m-edit-id" value="">
+
+                    <!-- Duplicate Warning Banner -->
+                    <div id="dup-warning-banner" class="hidden p-3 rounded-xl bg-amber-950/60 border border-yellowtip/50 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <div>
+                            <p class="font-semibold text-yellowtip">⚠️ Possible duplicate recipe detected</p>
+                            <p id="dup-warning-text" class="text-ivory/80 mt-0.5"></p>
+                        </div>
+                        <div class="flex items-center gap-2 shrink-0">
+                            <button type="button" onclick="viewDuplicateExisting()" class="px-2.5 py-1 rounded-lg bg-bistro-card border border-brass/40 text-yellowtip font-semibold">View Existing</button>
+                            <button type="button" onclick="saveManualRecipe(true)" class="px-2.5 py-1 rounded-lg bg-bistro-canvas border border-bistro-border text-slatecopy hover:text-ivory">Save Anyway</button>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                        <div class="sm:col-span-2">
+                            <label class="block text-xs font-semibold uppercase tracking-wider text-brass mb-1">Recipe Title *</label>
+                            <input id="m-title" type="text" oninput="checkManualDuplicate()" placeholder="e.g. Chicken Tikka Masala" class="w-full px-3.5 py-2 rounded-xl bg-bistro-canvas border border-bistro-border focus:border-yellowtip focus:outline-none text-sm text-ivory">
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-semibold uppercase tracking-wider text-brass mb-1">Category</label>
+                            <select id="m-category" class="w-full px-3.5 py-2 rounded-xl bg-bistro-canvas border border-bistro-border focus:border-yellowtip focus:outline-none text-sm text-ivory">
+                                <option value="Breakfast">Breakfast</option>
+                                <option value="Brunch">Brunch</option>
+                                <option value="Lunch">Lunch</option>
+                                <option value="Starters">Starters</option>
+                                <option value="Mains" selected>Mains</option>
+                                <option value="Desserts">Desserts</option>
+                                <option value="Snacks">Snacks</option>
+                                <option value="Drinks">Drinks</option>
+                                <option value="Bread">Baking — Bread</option>
+                                <option value="Cakes">Baking — Cakes</option>
+                                <option value="Cookies">Baking — Cookies</option>
+                            </select>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-semibold uppercase tracking-wider text-brass mb-1">Servings</label>
+                            <input id="m-servings" type="text" placeholder="e.g. 4 servings" class="w-full px-3.5 py-2 rounded-xl bg-bistro-canvas border border-bistro-border focus:border-yellowtip focus:outline-none text-sm text-ivory">
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-semibold uppercase tracking-wider text-brass mb-1">Prep Time</label>
+                            <input id="m-prep" type="text" placeholder="e.g. 15 mins" class="w-full px-3.5 py-2 rounded-xl bg-bistro-canvas border border-bistro-border focus:border-yellowtip focus:outline-none text-sm text-ivory">
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-semibold uppercase tracking-wider text-brass mb-1">Cook Time</label>
+                            <input id="m-cook" type="text" placeholder="e.g. 30 mins" class="w-full px-3.5 py-2 rounded-xl bg-bistro-canvas border border-bistro-border focus:border-yellowtip focus:outline-none text-sm text-ivory">
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-semibold uppercase tracking-wider text-brass mb-1">Main Elements (Hero Ingredients)</label>
+                            <input id="m-hero" type="text" placeholder="e.g. Chicken, Steak (comma-separated)" class="w-full px-3.5 py-2 rounded-xl bg-bistro-canvas border border-bistro-border focus:border-yellowtip focus:outline-none text-sm text-ivory">
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-semibold uppercase tracking-wider text-brass mb-1">Flavour / Mood Tags</label>
+                            <input id="m-flavors" type="text" placeholder="e.g. Cajun, Spicy, Creamy, Quick" class="w-full px-3.5 py-2 rounded-xl bg-bistro-canvas border border-bistro-border focus:border-yellowtip focus:outline-none text-sm text-ivory">
+                        </div>
+
+                        <div class="sm:col-span-2">
+                            <label class="block text-xs font-semibold uppercase tracking-wider text-brass mb-1">Source URL (Optional)</label>
+                            <input id="m-source" type="text" oninput="checkManualDuplicate()" placeholder="https://..." class="w-full px-3.5 py-2 rounded-xl bg-bistro-canvas border border-bistro-border focus:border-yellowtip focus:outline-none text-sm text-ivory">
+                        </div>
+                    </div>
+
+                    <div>
+                        <div class="flex items-center justify-between mb-1">
+                            <label class="text-xs font-semibold uppercase tracking-wider text-brass">Ingredients (one per line · use ### for sub-recipes)</label>
+                            <button type="button" onclick="convertManualFieldsToUK()" class="px-2.5 py-1 rounded-lg bg-bistro-card hover:bg-bistro-elevated border border-brass/35 text-[11px] font-semibold text-yellowtip transition">🇬🇧 Convert to UK Metric</button>
+                        </div>
+                        <textarea id="m-ingredients" rows="6" placeholder="### For the Paste&#10;2 medium onions&#10;3 tbsp garam masala" class="w-full px-3.5 py-2 rounded-xl bg-bistro-canvas border border-bistro-border focus:border-yellowtip focus:outline-none text-sm text-ivory custom-scroll"></textarea>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold uppercase tracking-wider text-brass mb-1">Method Steps (one step per line · use ### for sub-recipes)</label>
+                        <textarea id="m-steps" rows="6" placeholder="1. Sear the chicken for 4 minutes per side..." class="w-full px-3.5 py-2 rounded-xl bg-bistro-canvas border border-bistro-border focus:border-yellowtip focus:outline-none text-sm text-ivory custom-scroll"></textarea>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold uppercase tracking-wider text-brass mb-1">Chef's Notes (Optional)</label>
+                        <textarea id="m-notes" rows="2" placeholder="Storage tips, Instant Pot/Slow Cooker notes, swaps..." class="w-full px-3.5 py-2 rounded-xl bg-bistro-canvas border border-bistro-border focus:border-yellowtip focus:outline-none text-sm text-ivory"></textarea>
+                    </div>
+
+                    <div class="flex items-center justify-end gap-2 pt-2">
+                        <button type="button" onclick="closeAddModal()" class="px-4 py-2.5 rounded-xl bg-bistro-card text-xs font-semibold text-slatecopy hover:text-ivory transition">Cancel</button>
+                        <button type="button" id="save-manual-btn" onclick="saveManualRecipe(false)" class="px-5 py-2.5 rounded-xl brass-gradient text-xs font-bold shadow transition">Save Recipe to Book</button>
+                    </div>
+                </div>
+
+                <!-- TAB 3: IMPORT BOOKMARKS (.HTML) -->
+                <div id="tab-bookmarks" class="hidden space-y-4">
+                    <div class="p-3.5 rounded-xl bg-bistro-card/70 border border-brass/25 text-xs text-slatecopy space-y-1">
+                        <p class="text-ivory font-semibold">100% Private Local Import</p>
+                        <p>Export your bookmarks from Chrome, Safari, Edge, or Firefox as an <code>.html</code> file and select it below. Duplicates already in your book or repeated in the file are automatically skipped.</p>
+                    </div>
+
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <label class="px-4 py-2.5 rounded-xl brass-gradient text-xs font-bold cursor-pointer text-center shadow transition">
+                            📁 Choose Bookmarks (.html) File
+                            <input id="bookmark-file-input" type="file" accept=".html,.htm" onchange="handleBookmarkFile(event)" class="hidden">
+                        </label>
+                        <label class="flex items-center gap-2 text-xs text-ivory cursor-pointer">
+                            <input id="bm-filter-recipes" type="checkbox" checked onchange="renderBookmarkPreview()" class="accent-yellowtip w-4 h-4">
+                            <span>Only show "recipes" folder (&amp; subfolders)</span>
+                        </label>
+                    </div>
+
+                    <label class="flex items-center gap-2 text-xs text-yellowtip cursor-pointer bg-bistro-canvas/70 border border-brass/25 px-3.5 py-2.5 rounded-xl">
+                        <input id="bm-auto-fetch" type="checkbox" checked class="accent-yellowtip w-4 h-4">
+                        <span>✨ Automatically fetch full UK Metric recipes from links with AI after importing</span>
+                    </label>
+
+                    <div id="bookmark-preview-wrap" class="hidden space-y-2.5">
+                        <div class="flex items-center justify-between text-xs">
+                            <span id="bm-summary-label" class="text-slatecopy"></span>
+                            <div class="flex gap-2">
+                                <button type="button" onclick="selectAllBookmarks(true)" class="text-yellowtip hover:underline">Select All New</button>
+                                <button type="button" onclick="selectAllBookmarks(false)" class="text-slatecopy hover:underline">Unselect All</button>
+                            </div>
+                        </div>
+                        <div id="bookmark-list" class="max-h-60 overflow-y-auto custom-scroll space-y-1.5 pr-1"></div>
+                        <button type="button" onclick="importSelectedBookmarks()" class="w-full py-2.5 rounded-xl brass-gradient text-xs font-bold shadow transition">Import Selected Bookmarks</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- RECIPE DETAIL MODAL                                       -->
+    <!-- ========================================================= -->
+    <div id="detail-modal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-2.5 sm:p-5">
+        <div class="bg-bistro-panel border border-brass/35 rounded-2xl w-full max-w-3xl max-h-[94vh] flex flex-col shadow-2xl overflow-hidden">
+            <!-- Header -->
+            <div class="px-5 sm:px-6 py-4 border-b border-bistro-border flex items-start justify-between gap-4">
+                <div class="min-w-0">
+                    <div class="flex flex-wrap items-center gap-2 mb-1">
+                        <span id="detail-category" class="px-2.5 py-0.5 rounded-full bg-bistro-card border border-brass/35 text-[11px] font-semibold uppercase tracking-wider text-yellowtip"></span>
+                        <span id="detail-meta" class="text-xs text-slatecopy"></span>
+                        <span id="detail-servings-label" class="text-xs font-semibold text-brass"></span>
+                    </div>
+                    <h2 id="detail-title" class="font-serif text-2xl sm:text-3xl font-bold text-ivory leading-tight"></h2>
+                </div>
+                <button onclick="closeDetailModal()" class="p-2 rounded-xl text-slatecopy hover:text-ivory hover:bg-bistro-card shrink-0">✕</button>
+            </div>
+
+            <!-- Action Toolbar -->
+            <div class="px-5 sm:px-6 py-3 bg-bistro-canvas/60 border-b border-bistro-border flex flex-wrap items-center gap-2">
+                <button onclick="openCookMode()" class="px-4 py-2 rounded-xl brass-gradient text-xs font-bold flex items-center gap-1.5 shadow transition">🔥 Start Cook Mode</button>
+                <button onclick="openAddToShoppingModal(cookScale)" class="px-3.5 py-2 rounded-xl bg-bistro-card hover:bg-bistro-elevated border border-bistro-border text-xs font-semibold text-ivory flex items-center gap-1.5 transition">🛒 Add to Shopping List</button>
+                <button id="detail-fetch-btn" onclick="fetchSingleRecipeFromLink()" class="hidden px-3.5 py-2 rounded-xl bg-bistro-card hover:bg-bistro-elevated border border-brass/40 text-xs font-semibold text-yellowtip flex items-center gap-1.5 transition">✨ Fetch Full Recipe from Link</button>
+                <div class="flex-1"></div>
+                <button onclick="editCurrentRecipe()" class="px-3 py-2 rounded-xl bg-bistro-card hover:bg-bistro-elevated border border-bistro-border text-xs text-ivory transition">✏️ Edit</button>
+                <button onclick="exportSingleTxt()" class="px-3 py-2 rounded-xl bg-bistro-card hover:bg-bistro-elevated border border-bistro-border text-xs text-ivory transition">📄 .TXT</button>
+                <button onclick="deleteCurrentRecipe()" class="px-3 py-2 rounded-xl bg-bistro-card hover:bg-red-950/60 border border-bistro-border hover:border-red-500/40 text-xs text-red-300 transition">🗑️</button>
+            </div>
+
+            <!-- Content -->
+            <div class="flex-1 overflow-y-auto custom-scroll p-5 sm:p-6 space-y-6">
+                <!-- Tags & Source -->
+                <div class="space-y-2.5">
+                    <div id="detail-tags" class="flex flex-wrap gap-1.5"></div>
+                    <div id="detail-source-wrap" class="hidden text-xs text-slatecopy truncate">
+                        Source: <a id="detail-source-link" href="#" target="_blank" rel="noopener noreferrer" class="text-yellowtip hover:underline"></a>
+                    </div>
+                </div>
+
+                <!-- Ingredients + Scaler -->
+                <div>
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                        <h3 class="font-serif text-xl font-bold text-brass">Ingredients</h3>
+                        <div class="flex items-center gap-1 bg-bistro-canvas border border-bistro-border rounded-xl p-1">
+                            <span class="text-[11px] text-slatecopy px-2">Scale:</span>
+                            <button onclick="setCookScale(0.5)" data-scale="0.5" class="scale-btn px-2.5 py-1 rounded-lg text-xs font-semibold transition">0.5x</button>
+                            <button onclick="setCookScale(1)" data-scale="1" class="scale-btn px-2.5 py-1 rounded-lg text-xs font-semibold transition">1x</button>
+                            <button onclick="setCookScale(2)" data-scale="2" class="scale-btn px-2.5 py-1 rounded-lg text-xs font-semibold transition">2x</button>
+                            <button onclick="setCookScale(3)" data-scale="3" class="scale-btn px-2.5 py-1 rounded-lg text-xs font-semibold transition">3x</button>
+                        </div>
+                    </div>
+                    <ul id="detail-ingredients" class="space-y-2 text-sm text-ivory/95"></ul>
+                </div>
+
+                <!-- Method -->
+                <div>
+                    <div class="flex items-center justify-between mb-3">
+                        <h3 class="font-serif text-xl font-bold text-brass">Method</h3>
+                        <span class="text-[11px] text-slatecopy">Tap any highlighted ⏱ time to start a timer</span>
+                    </div>
+                    <ol id="detail-steps" class="space-y-3.5 text-sm leading-relaxed text-ivory/95"></ol>
+                </div>
+
+                <!-- Chef's Notes -->
+                <div id="detail-notes-wrap" class="hidden p-4 rounded-2xl bg-bistro-canvas border border-brass/25">
+                    <p class="text-[11px] font-bold uppercase tracking-[0.16em] text-brass mb-1.5">Chef's Notes</p>
+                    <p id="detail-notes" class="text-sm text-ivory/90 whitespace-pre-line leading-relaxed"></p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- LANDSCAPE SPLIT-SCREEN COOK MODE OVERLAY                  -->
+    <!-- ========================================================= -->
+    <div id="cook-mode-overlay" class="fixed inset-0 z-50 hidden bg-bistro-canvas flex flex-col">
+        <!-- Top Cook Bar -->
+        <header id="cook-header" class="px-4 sm:px-6 py-3 bg-bistro-panel border-b border-bistro-border flex flex-wrap items-center justify-between gap-2 shrink-0">
+            <div class="flex items-center gap-3 min-w-0">
+                <button onclick="closeCookMode()" class="px-3 py-1.5 rounded-xl bg-bistro-card hover:bg-bistro-elevated border border-bistro-border text-xs font-semibold text-ivory shrink-0">← Exit</button>
+                <h2 id="cook-title" class="font-serif text-lg sm:text-2xl font-bold text-ivory truncate"></h2>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+                <!-- Scale Controls -->
+                <div class="flex items-center gap-1 bg-bistro-canvas border border-bistro-border rounded-xl p-1">
+                    <span class="text-[11px] text-slatecopy px-1.5 hidden sm:inline">Scale:</span>
+                    <button onclick="setCookScale(0.5)" data-scale="0.5" class="scale-btn px-2 py-1 rounded-lg text-xs font-semibold transition">0.5x</button>
+                    <button onclick="setCookScale(1)" data-scale="1" class="scale-btn px-2 py-1 rounded-lg text-xs font-semibold transition">1x</button>
+                    <button onclick="setCookScale(2)" data-scale="2" class="scale-btn px-2 py-1 rounded-lg text-xs font-semibold transition">2x</button>
+                    <button onclick="setCookScale(3)" data-scale="3" class="scale-btn px-2 py-1 rounded-lg text-xs font-semibold transition">3x</button>
+                </div>
+                <!-- Wake Lock Toggle -->
+                <button id="wake-lock-btn" onclick="toggleWakeLock()" class="px-3 py-1.5 rounded-xl bg-bistro-card border border-bistro-border text-xs font-semibold text-slatecopy flex items-center gap-1.5 transition">
+                    <span id="wake-lock-dot" class="w-2 h-2 rounded-full bg-slatecopy"></span>
+                    <span id="wake-lock-text">Awake: OFF</span>
+                </button>
+                <!-- Quick Shop -->
+                <button onclick="openAddToShoppingModal(cookScale)" class="px-3 py-1.5 rounded-xl bg-bistro-card hover:bg-bistro-elevated border border-brass/35 text-xs font-semibold text-yellowtip">🛒 Shop</button>
+            </div>
+        </header>
+
+        <!-- Independently Scrollable Split Columns -->
+        <div id="cook-columns" class="flex-1 min-h-0 grid grid-cols-1 md:grid-cols-12 divide-y md:divide-y-0 md:divide-x divide-bistro-border overflow-hidden">
+            <!-- Left: Ingredients -->
+            <section class="md:col-span-5 lg:col-span-4 flex flex-col min-h-0 h-full overflow-hidden">
+                <div class="px-5 py-2.5 bg-bistro-panel/60 border-b border-bistro-border flex items-center justify-between shrink-0">
+                    <h3 class="font-serif text-base font-bold text-brass">Ingredients</h3>
+                    <span id="cook-scale-badge" class="text-xs font-semibold text-yellowtip">1x</span>
+                </div>
+                <div class="flex-1 overflow-y-auto custom-scroll p-5">
+                    <ul id="cook-ingredients-list" class="space-y-3 text-base text-ivory"></ul>
+                </div>
+            </section>
+
+            <!-- Right: Method -->
+            <section class="md:col-span-7 lg:col-span-8 flex flex-col min-h-0 h-full overflow-hidden">
+                <div class="px-5 py-2.5 bg-bistro-panel/60 border-b border-bistro-border flex items-center justify-between shrink-0">
+                    <h3 class="font-serif text-base font-bold text-brass">Method</h3>
+                    <span class="text-[11px] text-slatecopy">Tap a step to highlight · Tap ⏱ for timer</span>
+                </div>
+                <div class="flex-1 overflow-y-auto custom-scroll p-5 pb-24">
+                    <ol id="cook-steps-list" class="space-y-3.5"></ol>
+                </div>
+            </section>
+        </div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- FLOATING MULTI-TIMER DOCK & DRAWER                        -->
+    <!-- ========================================================= -->
+    <div id="timer-dock" class="fixed bottom-4 right-4 z-[60] flex flex-col items-end gap-2">
+        <!-- Expandable Timer Drawer -->
+        <div id="timer-drawer" class="hidden w-80 sm:w-96 max-w-[calc(100vw-2rem)] bg-bistro-panel border border-brass/40 rounded-2xl shadow-2xl shadow-black/80 overflow-hidden">
+            <div class="px-4 py-3 border-b border-bistro-border flex items-center justify-between bg-bistro-card/60">
+                <div class="flex items-center gap-2">
+                    <span class="text-yellowtip">⏱️</span>
+                    <h3 class="font-serif text-base font-bold text-ivory">Kitchen Timers</h3>
+                </div>
+                <button onclick="toggleTimerDrawer(false)" class="text-slatecopy hover:text-ivory text-xs px-1.5 py-0.5 rounded">✕</button>
+            </div>
+
+            <!-- Active Timers List -->
+            <div id="timer-list" class="max-h-64 overflow-y-auto custom-scroll p-3 space-y-2.5"></div>
+
+            <!-- Add Custom Timer Form (Hours, Minutes, Seconds) -->
+            <div class="p-3.5 border-t border-bistro-border bg-bistro-canvas/60 space-y-2.5">
+                <p class="text-[10px] font-bold uppercase tracking-[0.16em] text-brass">Add Custom Timer</p>
+                <input id="custom-timer-label" type="text" placeholder="Label (e.g. Flip Steak, Proof Dough)" class="w-full px-3 py-2 rounded-xl bg-bistro-panel border border-bistro-border focus:border-yellowtip focus:outline-none text-xs text-ivory">
+                <div class="grid grid-cols-3 gap-2">
+                    <div>
+                        <label class="block text-[10px] text-slatecopy mb-0.5">Hours</label>
+                        <input id="custom-timer-hrs" type="number" min="0" max="24" value="0" class="w-full px-2.5 py-1.5 rounded-lg bg-bistro-panel border border-bistro-border focus:border-yellowtip focus:outline-none text-xs text-ivory text-center">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] text-slatecopy mb-0.5">Minutes</label>
+                        <input id="custom-timer-mins" type="number" min="0" max="599" value="5" class="w-full px-2.5 py-1.5 rounded-lg bg-bistro-panel border border-bistro-border focus:border-yellowtip focus:outline-none text-xs text-ivory text-center">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] text-slatecopy mb-0.5">Seconds</label>
+                        <input id="custom-timer-secs" type="number" min="0" max="59" value="0" class="w-full px-2.5 py-1.5 rounded-lg bg-bistro-panel border border-bistro-border focus:border-yellowtip focus:outline-none text-xs text-ivory text-center">
+                    </div>
+                </div>
+                <div class="flex items-center justify-between gap-2 pt-0.5">
+                    <label class="flex items-center gap-2 text-xs text-slatecopy cursor-pointer">
+                        <input id="custom-timer-repeat" type="checkbox" class="accent-yellowtip w-3.5 h-3.5">
+                        <span>Keep ringing until stopped</span>
+                    </label>
+                    <button onclick="addCustomTimer()" class="px-3.5 py-1.5 rounded-xl brass-gradient text-xs font-bold shadow shrink-0">+ Start</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Floating Pill Button -->
+        <button id="timer-fab" onclick="toggleTimerDrawer()" class="px-4 py-2.5 rounded-full bg-bistro-panel hover:bg-bistro-card border border-brass/45 shadow-xl shadow-black/60 flex items-center gap-2 text-xs font-semibold text-ivory transition">
+            <span class="text-yellowtip">⏱️</span>
+            <span id="timer-fab-label">Timers</span>
+            <span id="timer-fab-count" class="hidden px-2 py-0.5 rounded-full bg-yellowtip text-bistro-canvas text-[11px] font-bold">0</span>
+        </button>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- SHOPPING LIST MODAL & ADD-TO-SHOPPING SELECTOR            -->
+    <!-- ========================================================= -->
+    <div id="shopping-modal" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5">
+        <div class="bg-bistro-panel border border-brass/35 rounded-2xl w-full max-w-xl max-h-[88vh] flex flex-col shadow-2xl overflow-hidden">
+            <div class="px-5 py-4 border-b border-bistro-border flex items-center justify-between">
+                <div>
+                    <h2 class="font-serif text-xl font-bold text-ivory">🛒 Shopping List</h2>
+                    <p class="text-xs text-slatecopy">Consolidated grocery checklist</p>
+                </div>
+                <button onclick="closeShoppingModal()" class="p-1.5 rounded-lg text-slatecopy hover:text-ivory hover:bg-bistro-card">✕</button>
+            </div>
+
+            <div class="px-5 py-3 border-b border-bistro-border flex flex-wrap items-center justify-between gap-2 bg-bistro-canvas/50">
+                <div class="flex bg-bistro-panel border border-bistro-border rounded-xl p-1">
+                    <button id="shop-view-combined" onclick="setShoppingView('combined')" class="px-3 py-1 rounded-lg text-xs font-semibold transition">Combined List</button>
+                    <button id="shop-view-grouped" onclick="setShoppingView('grouped')" class="px-3 py-1 rounded-lg text-xs font-semibold transition">By Recipe</button>
+                </div>
+                <div class="flex items-center gap-1.5">
+                    <button onclick="copyShoppingList()" class="px-2.5 py-1.5 rounded-lg bg-bistro-card border border-bistro-border text-xs text-ivory hover:border-brass/40">📋 Copy</button>
+                    <button onclick="exportShoppingTxt()" class="px-2.5 py-1.5 rounded-lg bg-bistro-card border border-bistro-border text-xs text-ivory hover:border-brass/40">📄 .TXT</button>
+                </div>
+            </div>
+
+            <div class="px-5 pt-3 flex gap-2">
+                <input id="custom-shop-input" type="text" onkeydown="if(event.key==='Enter') addCustomShoppingItem()" placeholder="Add extra item (e.g. 1 loaf sourdough, butter)..." class="flex-1 px-3.5 py-2 rounded-xl bg-bistro-canvas border border-bistro-border focus:border-yellowtip focus:outline-none text-xs text-ivory">
+                <button onclick="addCustomShoppingItem()" class="px-4 py-2 rounded-xl brass-gradient text-xs font-bold">Add</button>
+            </div>
+
+            <div id="shopping-list-body" class="flex-1 overflow-y-auto custom-scroll p-5 space-y-2"></div>
+
+            <div class="px-5 py-3 border-t border-bistro-border flex items-center justify-between text-xs bg-bistro-canvas/50">
+                <button onclick="clearCheckedShopping()" class="text-slatecopy hover:text-yellowtip transition">Clear Checked</button>
+                <button onclick="clearAllShopping()" class="text-red-300/80 hover:text-red-300 transition">Clear All</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Select Ingredients to Add to Shopping List Modal -->
+    <div id="select-shop-modal" class="fixed inset-0 z-[55] hidden bg-black/75 backdrop-blur-sm flex items-center justify-center p-3">
+        <div class="bg-bistro-panel border border-brass/35 rounded-2xl w-full max-w-md max-h-[82vh] flex flex-col shadow-2xl overflow-hidden">
+            <div class="px-5 py-3.5 border-b border-bistro-border flex items-center justify-between">
+                <h3 class="font-serif text-lg font-bold text-ivory">Add to Shopping List</h3>
+                <button onclick="closeSelectShopModal()" class="text-slatecopy hover:text-ivory">✕</button>
+            </div>
+            <div id="select-shop-list" class="flex-1 overflow-y-auto custom-scroll p-4 space-y-2"></div>
+            <div class="px-5 py-3 border-t border-bistro-border flex justify-end gap-2">
+                <button onclick="closeSelectShopModal()" class="px-3.5 py-2 rounded-xl bg-bistro-card text-xs text-slatecopy">Cancel</button>
+                <button onclick="confirmAddToShopping()" class="px-4 py-2 rounded-xl brass-gradient text-xs font-bold">Add Selected</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- AI SETTINGS MODAL (OPTIONAL DEVICE-ONLY API KEY)          -->
+    <!-- ========================================================= -->
+    <div id="settings-modal" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-bistro-panel border border-brass/35 rounded-2xl w-full max-w-md shadow-2xl overflow-hidden">
+            <div class="px-5 py-4 border-b border-bistro-border flex items-center justify-between">
+                <h3 class="font-serif text-lg font-bold text-ivory">⚙️ AI Settings (Optional)</h3>
+                <button onclick="closeSettingsModal()" class="text-slatecopy hover:text-ivory">✕</button>
+            </div>
+            <div class="p-5 space-y-4 text-xs text-slatecopy">
+                <p class="leading-relaxed">
+                    If you host this app on <strong class="text-ivory">GitHub Pages</strong> and want Smart Extract to work directly from your phone, paste your free <strong class="text-yellowtip">Google AI Studio API key</strong> below.
+                </p>
+                <p class="leading-relaxed bg-bistro-canvas border border-bistro-border rounded-xl p-3 text-[11px]">
+                    🔒 Stored <strong>only</strong> in this browser's private storage — it is <strong>never</strong> included when you export <code>index.html</code> for GitHub.
+                </p>
+                <div>
+                    <label class="block text-[11px] font-semibold uppercase tracking-wider text-brass mb-1">Gemini API Key</label>
+                    <input id="settings-api-key" type="password" placeholder="AIzaSy..." class="w-full px-3.5 py-2 rounded-xl bg-bistro-canvas border border-bistro-border focus:border-yellowtip focus:outline-none text-xs text-ivory">
+                </div>
+                <div class="flex items-center justify-between pt-1">
+                    <button onclick="clearApiKeySetting()" class="text-red-300 hover:underline">Remove Saved Key</button>
+                    <button onclick="saveApiKeySetting()" class="px-4 py-2 rounded-xl brass-gradient font-bold text-xs">Save Key</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification Container -->
+    <div id="toast-container" class="fixed top-4 right-4 z-[70] flex flex-col gap-2 max-w-sm pointer-events-none"></div>
+
+    <!-- Printable Book Container (hidden on screen, shown in @media print) -->
+    <div id="print-book-area" class="hidden p-8 max-w-3xl mx-auto"></div>
+
+    <!-- Baked Recipes JSON Data Block (used by Export Full App for GitHub) -->
+    <script id="baked-recipes-data" type="application/json">null</script>
+
+    <!-- Main Application Script -->
+    <script id="app-main-script">
+        const STORAGE_KEY = 'dark_bistro_recipes_v1';
+        const SHOP_STORAGE_KEY = 'dark_bistro_shopping_v1';
+        const API_KEY_STORAGE = 'dark_bistro_gemini_key';
+
+        const DEFAULT_DEMO_RECIPES = [
+            {
+                id: 'user-chicken-tikka-masala',
+                isDemo: false,
+                title: 'Chicken Tikka Masala',
+                category: 'Mains',
+                servings: '6-8 servings',
+                prepTime: '15 mins (+ 30 mins marinating)',
+                cookTime: '15 mins',
+                heroIngredients: ['Chicken'],
+                flavorTags: ['Indian', 'Curry', 'Creamy', 'Spicy', 'Freezer-Friendly'],
+                sourceUrl: '',
+                ingredients: [
+                    '### Chicken Tikka Masala',
+                    '900 g boneless, skinless chicken breasts (or thighs)',
+                    '60 ml (4 tbsp) masala paste (recipe below)',
+                    '120 g plain natural yoghurt',
+                    '1-2 tbsp vegetable oil',
+                    '480 ml passata (plain sieved tomatoes)',
+                    '240 ml double cream (or 1 x 400 ml tin full-fat coconut milk)',
+                    '1-2 tsp flaky sea salt',
+                    '370 g basmati rice',
+                    '15 g fresh coriander, chopped',
+                    '### Masala Paste',
+                    '2 medium onions, chopped',
+                    '5 cloves garlic',
+                    '5 cm piece fresh ginger',
+                    '3 tbsp garam masala',
+                    '1 tbsp mild chilli powder',
+                    '1 tbsp ground turmeric',
+                    '1 tbsp ground cumin',
+                    '1/2 tsp ground cloves',
+                    '2 tsp flaky sea salt',
+                    '1/2 tsp cayenne pepper',
+                    'Small handful fresh coriander stems',
+                    'Juice of 1 lemon'
+                ],
+                steps: [
+                    '### Masala Paste',
+                    'Pulse all Masala Paste ingredients in a food processor until smooth. Set aside 60 ml (4 tbsp) for this recipe and freeze the rest in 4 tbsp portions for future batches.',
+                    '### Chicken Tikka Masala',
+                    'Cut the chicken into bite-sized pieces and marinate with 1-2 tbsp of the masala paste and the yoghurt in the fridge for 30 minutes.',
+                    'Start cooking the basmati rice according to pack instructions. Heat 1-2 tbsp vegetable oil in a large, deep non-stick frying pan over medium-high heat and brown the chicken in batches, undisturbed, until browned on the outside (it does not need to be cooked through yet). Remove and set aside.',
+                    'Add 2-3 tbsp of masala paste to the same pan and stir-fry for 2 minutes. Stir in the passata and browned chicken, then simmer for 10-15 minutes until the chicken is fully cooked through.',
+                    'Stir in the double cream (or coconut milk) and season with salt. Let stand for 3 minutes to thicken, then serve over hot basmati rice topped with fresh coriander.'
+                ],
+                notes: 'Instant Pot: Follow steps 1-2, then cook chicken, masala paste, and passata on High Pressure for 8 minutes with quick release; stir in cream at the end.\nSlow Cooker: Follow steps 1-2, then cook for 4 hours on High or 6-8 hours on Low; stir in cream at the end.\nDairy-Free: Swap double cream for a 400 ml tin of coconut milk.'
+            },
+            {
+                id: 'demo-cajun-chicken',
+                isDemo: true,
+                title: 'Cajun Blackened Chicken Skillet',
+                category: 'Mains',
+                servings: '4 servings',
+                prepTime: '10 mins',
+                cookTime: '18 mins',
+                heroIngredients: ['Chicken'],
+                flavorTags: ['Cajun', 'Spicy', 'Smoky', 'Quick'],
+                sourceUrl: '',
+                ingredients: [
+                    '700 g boneless skinless chicken thighs',
+                    '2 tbsp smoked paprika',
+                    '1 tbsp garlic powder',
+                    '1 tsp cayenne pepper',
+                    '1 tsp dried thyme',
+                    '2 tbsp olive oil',
+                    '30 g unsalted butter',
+                    '1 tbsp fresh flat-leaf parsley, finely chopped (garnish)'
+                ],
+                steps: [
+                    'Pat the chicken dry and coat evenly with smoked paprika, garlic powder, cayenne, thyme, salt, and black pepper.',
+                    'Heat olive oil in a heavy cast-iron pan over medium-high heat until shimmering. Sear the chicken undisturbed for 5 minutes until a dark crust forms.',
+                    'Flip the chicken, add the butter, and baste for 5-6 minutes until cooked through to 75 °C.',
+                    'Rest for 5 minutes on a warm plate and finish with a light scatter of parsley.'
+                ],
+                notes: 'Parsley is only a garnish here — searching "Parsley" in Main Elements mode will skip this dish.'
+            },
+            {
+                id: 'demo-chimichurri-steak',
+                isDemo: true,
+                title: 'Herb-Loaded Chimichurri Ribeye Steak',
+                category: 'Mains',
+                servings: '2 servings',
+                prepTime: '15 mins',
+                cookTime: '10 mins',
+                heroIngredients: ['Steak', 'Beef', 'Parsley'],
+                flavorTags: ['Herby', 'Argentinian', 'Garlicky', 'High-Heat'],
+                sourceUrl: '',
+                ingredients: [
+                    '### For the Steak',
+                    '2 x 300 g ribeye steaks, room temperature',
+                    '1 tbsp rapeseed oil',
+                    'Flaky sea salt and cracked black pepper',
+                    '### For the Chimichurri',
+                    '60 g fresh flat-leaf parsley, finely chopped',
+                    '15 g fresh oregano leaves, finely chopped',
+                    '4 cloves garlic, minced',
+                    '120 ml extra-virgin olive oil',
+                    '3 tbsp red wine vinegar',
+                    '1/2 tsp crushed chilli flakes'
+                ],
+                steps: [
+                    '### For the Chimichurri',
+                    'Combine chopped parsley, oregano, garlic, olive oil, red wine vinegar, chilli flakes, and salt in a bowl. Rest for 15 minutes so the flavours meld.',
+                    '### For the Steak',
+                    'Season the ribeye steaks generously with salt and pepper. Sear in a smoking-hot cast-iron pan with rapeseed oil for 3 minutes per side for medium-rare.',
+                    'Rest the steaks for 6 minutes, slice against the grain, and spoon over generous heaps of chimichurri.'
+                ],
+                notes: 'Fresh parsley is a core hero element here, so it matches "Parsley" in Main Elements mode.'
+            },
+            {
+                id: 'demo-pork-shoulder',
+                isDemo: true,
+                title: 'Slow-Braised Cider Pork Shoulder',
+                category: 'Mains',
+                servings: '6 servings',
+                prepTime: '20 mins',
+                cookTime: '3 hours 30 mins',
+                heroIngredients: ['Pork Shoulder', 'Pork'],
+                flavorTags: ['Comfort', 'Slow-Cooked', 'Rich', 'Autumn'],
+                sourceUrl: '',
+                ingredients: [
+                    '1.8 kg boneless pork shoulder, tied',
+                    '500 ml dry Somerset cider',
+                    '250 ml chicken stock',
+                    '2 large onions, sliced',
+                    '4 cloves garlic, smashed',
+                    '2 tbsp wholegrain mustard',
+                    '4 sprigs fresh sage',
+                    '2 tbsp olive oil'
+                ],
+                steps: [
+                    'Preheat the oven to 150 °C (130 °C fan). Brown the pork shoulder in olive oil inside a heavy casserole dish for 8 minutes, turning to colour all sides.',
+                    'Remove the pork, soften the onions and garlic for 5 minutes, then deglaze with dry cider and chicken stock.',
+                    'Return the pork with sage and mustard, cover tightly, and braise in the oven for 3 hours until fork-tender.',
+                    'Rest for 15 minutes before pulling into thick chunks and spooning over the reduced cider jus.'
+                ],
+                notes: 'Try tapping the 3 hours timer — long timers automatically default to Keep Ringing.'
+            },
+            {
+                id: 'demo-burrata-starter',
+                isDemo: true,
+                title: 'Charred Peach & Burrata Bruschetta',
+                category: 'Starters',
+                servings: '4 servings',
+                prepTime: '10 mins',
+                cookTime: '6 mins',
+                heroIngredients: ['Burrata', 'Peaches'],
+                flavorTags: ['Fresh', 'Sweet & Savoury', 'Summer', 'Quick'],
+                sourceUrl: '',
+                ingredients: [
+                    '4 thick slices sourdough bread',
+                    '2 ripe peaches, sliced into wedges',
+                    '2 balls fresh burrata (250 g total)',
+                    '2 tbsp extra-virgin olive oil',
+                    '1 tbsp runny honey',
+                    'Small handful fresh basil leaves'
+                ],
+                steps: [
+                    'Brush the sourdough and peach wedges with olive oil and griddle over high heat for 3 minutes until charred.',
+                    'Tear the burrata over the warm toast, layer with charred peaches, drizzle with honey, and finish with sea salt and basil.'
+                ],
+                notes: ''
+            },
+            {
+                id: 'demo-sourdough',
+                isDemo: true,
+                title: 'Artisan Country Sourdough Boule',
+                category: 'Bread',
+                servings: '1 large loaf',
+                prepTime: '45 mins (+ overnight proof)',
+                cookTime: '45 mins',
+                heroIngredients: ['Sourdough', 'Flour'],
+                flavorTags: ['Artisan', 'Crusty', 'Fermented'],
+                sourceUrl: '',
+                ingredients: [
+                    '450 g strong white bread flour',
+                    '50 g wholemeal bread flour',
+                    '350 ml tepid water',
+                    '100 g active bubbly sourdough starter',
+                    '10 g fine sea salt'
+                ],
+                steps: [
+                    'Mix flours and water and rest for 45 minutes (autolyse). Dimple in the starter and salt, then perform 4 sets of stretch-and-folds spaced 30 minutes apart.',
+                    'Shape into a tight boule, place in a floured banneton, and cold-proof in the fridge for 12-16 hours.',
+                    'Preheat a Dutch oven to 240 °C (220 °C fan) for 45 minutes. Score the dough and bake covered for 20 minutes.',
+                    'Remove the lid, lower to 220 °C, and bake for a further 22 minutes until deeply mahogany. Cool completely for 1 hour before slicing.'
+                ],
+                notes: ''
+            },
+            {
+                id: 'demo-chocolate-fondant',
+                isDemo: true,
+                title: 'Molten Dark Chocolate Fondant',
+                category: 'Desserts',
+                servings: '4 servings',
+                prepTime: '15 mins',
+                cookTime: '11 mins',
+                heroIngredients: ['Dark Chocolate'],
+                flavorTags: ['Decadent', 'Bistro Classic', 'Rich'],
+                sourceUrl: '',
+                ingredients: [
+                    '150 g 70% dark chocolate, finely chopped',
+                    '150 g unsalted butter, plus extra for greasing',
+                    '150 g caster sugar',
+                    '3 large eggs + 3 egg yolks',
+                    '60 g plain flour',
+                    'Pinch of flaky sea salt'
+                ],
+                steps: [
+                    'Butter and cocoa-dust four ramekins, then chill in the fridge for 10 minutes. Preheat the oven to 200 °C (180 °C fan).',
+                    'Melt the dark chocolate and butter gently over a bain-marie, then cool slightly.',
+                    'Whisk the eggs, yolks, and caster sugar until pale, fold in the melted chocolate, then sift in the flour and salt.',
+                    'Divide into the ramekins and bake for exactly 11 minutes until the edges are set and the centres wobble slightly. Turn out immediately.'
+                ],
+                notes: ''
+            },
+            {
+                id: 'demo-lemon-drizzle',
+                isDemo: true,
+                title: 'Zesty Lemon & Thyme Drizzle Cake',
+                category: 'Cakes',
+                servings: '8-10 slices',
+                prepTime: '15 mins',
+                cookTime: '45 mins',
+                heroIngredients: ['Lemon'],
+                flavorTags: ['Citrus', 'Tea Time', 'Zesty'],
+                sourceUrl: '',
+                ingredients: [
+                    '225 g unsalted butter, softened',
+                    '225 g caster sugar',
+                    '4 large eggs',
+                    '225 g self-raising flour',
+                    'Zest of 3 unwaxed lemons',
+                    '### For the Drizzle',
+                    'Juice of 2 lemons',
+                    '85 g granulated sugar',
+                    '1 tsp fresh thyme leaves'
+                ],
+                steps: [
+                    'Preheat the oven to 180 °C (160 °C fan) and line a 900 g loaf tin.',
+                    'Cream the butter and caster sugar until fluffy, beat in the eggs one at a time, then fold in the flour and lemon zest.',
+                    'Bake for 45 minutes until a skewer comes out clean.',
+                    'Mix the lemon juice, granulated sugar, and thyme. Prick the warm cake all over and spoon the drizzle evenly across the top.'
+                ],
+                notes: ''
+            },
+            {
+                id: 'demo-brown-butter-cookies',
+                isDemo: true,
+                title: 'Brown Butter & Sea Salt Chocolate Chip Cookies',
+                category: 'Cookies',
+                servings: '14 cookies',
+                prepTime: '15 mins (+ 30 mins chill)',
+                cookTime: '11 mins',
+                heroIngredients: ['Dark Chocolate', 'Brown Butter'],
+                flavorTags: ['Chewy', 'Nutty', 'Sweet & Salty'],
+                sourceUrl: '',
+                ingredients: [
+                    '170 g unsalted butter',
+                    '150 g dark brown soft sugar',
+                    '100 g caster sugar',
+                    '1 large egg + 1 egg yolk',
+                    '2 tsp vanilla extract',
+                    '240 g plain flour',
+                    '1/2 tsp bicarbonate of soda',
+                    '200 g dark chocolate chunks',
+                    'Flaky sea salt for topping'
+                ],
+                steps: [
+                    'Melt the butter in a pan over medium heat, swirling for 4 minutes until nutty and golden-brown. Cool for 10 minutes.',
+                    'Whisk in both sugars, the egg, yolk, and vanilla. Fold in the flour, bicarbonate of soda, and chocolate chunks, then chill for 30 minutes.',
+                    'Scoop onto lined baking trays and bake at 180 °C (160 °C fan) for 11 minutes until edges are golden. Finish with flaky sea salt.'
+                ],
+                notes: ''
+            }
+        ];
+
+        // State
+        let recipes = [];
+        let shoppingList = [];
+        let currentCategory = 'All';
+        let searchQuery = '';
+        let searchMode = 'main'; // 'main' | 'all'
+        let activeMoods = []; // { type: 'hero' | 'flavor', value: string }
+        let currentDetailId = null;
+        let cookScale = 1;
+        let autoCookMode = false;
+        let shoppingView = 'combined'; // 'combined' | 'grouped'
+        let pendingShopScale = 1;
+        let parsedBookmarks = [];
+        let duplicateCandidateId = null;
+        let batchFetchRunning = false;
+        let batchFetchCancelled = false;
+
+        // Wake Lock
+        let wakeLockSentinel = null;
+        let wakeLockDesired = false;
+
+        // Multi-Timers
+        let timers = [];
+        let timerIntervalId = null;
+        let audioCtx = null;
+
+        // =========================================================
+        // UTILITIES & HTML/URL HELPERS
+        // =========================================================
+        function escapeHtml(str) {
+            return String(str ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function decodeHtmlEntities(str) {
+            if (!str) return '';
+            const txt = document.createElement('textarea');
+            txt.innerHTML = String(str);
+            return txt.value;
+        }
+
+        function normalizeUrl(url) {
+            if (!url) return '';
+            let u = String(url).trim().toLowerCase();
+            u = u.replace(/^https?:\/\//, '').replace(/^www\./, '');
+            const qIdx = u.indexOf('?');
+            if (qIdx !== -1) u = u.slice(0, qIdx);
+            const hIdx = u.indexOf('#');
+            if (hIdx !== -1) u = u.slice(0, hIdx);
+            return u.replace(/\/+$/, '');
+        }
+
+        function normalizeTitle(title) {
+            return String(title || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+        }
+
+        function ensureSafeUrl(url) {
+            const u = String(url || '').trim();
+            if (!u) return '';
+            if (/^https?:\/\//i.test(u)) return u;
+            return 'https://' + u;
+        }
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            if (!container) return;
+            const toast = document.createElement('div');
+            const colors = {
+                success: 'border-yellowtip/60 bg-bistro-panel text-ivory',
+                error: 'border-red-500/60 bg-red-950/90 text-red-100',
+                info: 'border-brass/50 bg-bistro-panel text-ivory'
+            };
+            toast.className = `pointer-events-auto px-4 py-3 rounded-xl border shadow-2xl text-xs font-medium leading-snug transition-all duration-200 ${colors[type] || colors.info}`;
+            toast.textContent = message;
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateY(-6px)';
+                setTimeout(() => toast.remove(), 220);
+            }, 3800);
+        }
+
+        function downloadFile(filename, content, mimeType = 'text/plain;charset=utf-8') {
+            const blob = new Blob([content], { type: mimeType });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+        }
+
+        function copyTextFallback(text) {
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            ta.remove();
+        }
+
+        function toggleMobileSidebar(force) {
+            const sb = document.getElementById('sidebar');
+            const bd = document.getElementById('mobile-sidebar-backdrop');
+            const open = typeof force === 'boolean' ? force : sb.classList.contains('-translate-x-full');
+            sb.classList.toggle('-translate-x-full', !open);
+            bd.classList.toggle('hidden', !open);
+        }
+
+        function toggleBakingMenu() {
+            const sub = document.getElementById('baking-submenu');
+            const chev = document.getElementById('baking-chevron');
+            sub.classList.toggle('hidden');
+            chev.style.transform = sub.classList.contains('hidden') ? 'rotate(-90deg)' : 'rotate(0deg)';
+        }
+
+        // =========================================================
+        // SECTION HEADERS & UK METRIC CONVERSION
+        // =========================================================
+        function isSectionHeader(line) {
+            const t = String(line || '').trim();
+            if (!t) return false;
+            if (/^#{1,4}\s+/.test(t)) return true;
+            if (/^for\s+/i.test(t) && t.endsWith(':') && t.length < 65) return true;
+            return false;
+        }
+
+        function formatSectionHeader(line) {
+            return String(line || '').trim().replace(/^#{1,4}\s+/, '').replace(/:$/, '').trim();
+        }
+
+        function parseFractionStr(str) {
+            const s = String(str || '').trim()
+                .replace(/½/g, ' 1/2').replace(/¼/g, ' 1/4').replace(/¾/g, ' 3/4')
+                .replace(/⅓/g, ' 1/3').replace(/⅔/g, ' 2/3').replace(/⅛/g, ' 1/8').trim();
+            const parts = s.split(/\s+/);
+            let total = 0;
+            for (const p of parts) {
+                if (p.includes('/')) {
+                    const [n, d] = p.split('/').map(Number);
+                    if (d) total += n / d;
+                } else {
+                    const num = parseFloat(p);
+                    if (!isNaN(num)) total += num;
+                }
+            }
+            return total || 0;
+        }
+
+        function formatMetricAmount(val, unit) {
+            if (unit === 'g' && val >= 1000) {
+                return `${Math.round((val / 1000) * 100) / 100} kg`;
+            }
+            if (unit === 'ml' && val >= 1000) {
+                return `${Math.round((val / 1000) * 100) / 100} L`;
+            }
+            const rounded = val >= 100 ? Math.round(val / 5) * 5 : Math.round(val);
+            return `${rounded || Math.round(val * 10) / 10} ${unit}`;
+        }
+
+        function convertTextToUK(line, isIngredient = true) {
+            if (!line) return '';
+            if (isSectionHeader(line)) return String(line).trim();
+            let out = String(line);
+
+            // Fahrenheit to Celsius
+            out = out.replace(/(\d{2,3})\s*°?\s*(?:degrees?\s*)?F\b/gi, (_, f) => {
+                const c = Math.round(((parseFloat(f) - 32) * 5 / 9) / 5) * 5;
+                return `${c} °C`;
+            });
+
+            // US Culinary Term Swaps
+            const swaps = [
+                [/\bcanned tomato pur[eé]e\b/gi, 'passata (plain sieved tomatoes)'],
+                [/\ball-purpose flour\b/gi, 'plain flour'],
+                [/\bheavy whipping cream\b/gi, 'double cream'],
+                [/\bheavy cream\b/gi, 'double cream'],
+                [/\bpowdered sugar\b/gi, 'icing sugar'],
+                [/\bconfectioners'?\s*sugar\b/gi, 'icing sugar'],
+                [/\bgranulated white sugar\b/gi, 'caster sugar'],
+                [/\bbaking soda\b/gi, 'bicarbonate of soda'],
+                [/\bcilantro\b/gi, 'fresh coriander'],
+                [/\bscallions?\b/gi, 'spring onions'],
+                [/\bgreen onions?\b/gi, 'spring onions'],
+                [/\bkosher salt\b/gi, 'flaky sea salt'],
+                [/\beggplant\b/gi, 'aubergine'],
+                [/\bzucchini\b/gi, 'courgette'],
+                [/\barugula\b/gi, 'rocket'],
+                [/\bshrimp\b/gi, 'prawns'],
+                [/\bground beef\b/gi, 'beef mince'],
+                [/\bground pork\b/gi, 'pork mince'],
+                [/\bground chicken\b/gi, 'chicken mince'],
+                [/\bhalf-and-half\b/gi, 'single cream'],
+                [/\bskillet\b/gi, 'frying pan']
+            ];
+            for (const [rx, rep] of swaps) out = out.replace(rx, rep);
+
+            const numRx = '(\\d+(?:\\s+\\d+\\/\\d+|\\.\\d+|\\/\\d+)?|[½¼¾⅓⅔⅛])';
+
+            // Pounds -> g / kg
+            out = out.replace(new RegExp(`${numRx}\\s*(?:lbs?\\.?|pounds?)\\b`, 'gi'), (_, n) => {
+                return formatMetricAmount(parseFractionStr(n) * 453.6, 'g');
+            });
+
+            // Fluid ounces -> ml
+            out = out.replace(new RegExp(`${numRx}\\s*(?:fl\\.?\\s*oz\\.?)\\b`, 'gi'), (_, n) => {
+                return formatMetricAmount(parseFractionStr(n) * 29.57, 'ml');
+            });
+
+            // Ounces -> g (or ml for tins/cans)
+            out = out.replace(new RegExp(`${numRx}\\s*(?:-?\\s*oz\\.?|ounces?)\\b`, 'gi'), (m, n) => {
+                const isLiquidCan = /can|tin|milk|cream|stock|broth|passata|sauce/i.test(out);
+                return formatMetricAmount(parseFractionStr(n) * 28.35, isLiquidCan ? 'ml' : 'g');
+            });
+
+            // Sticks of butter -> g
+            out = out.replace(new RegExp(`${numRx}\\s*sticks?\\s+(?:of\\s+)?butter`, 'gi'), (_, n) => {
+                return `${formatMetricAmount(parseFractionStr(n) * 113, 'g')} butter`;
+            });
+
+            // Inches -> cm
+            out = out.replace(new RegExp(`${numRx}\\s*(?:-?\\s*inch(?:es)?|")\\b`, 'gi'), (_, n) => {
+                const cm = Math.round(parseFractionStr(n) * 2.54 * 10) / 10;
+                return `${cm} cm`;
+            });
+
+            // Cups -> g or ml based on ingredient density
+            out = out.replace(new RegExp(`${numRx}\\s*cups?\\b`, 'gi'), (_, n) => {
+                const v = parseFractionStr(n);
+                const lower = out.toLowerCase();
+                if (/flour|cocoa|icing sugar/.test(lower)) return formatMetricAmount(v * 125, 'g');
+                if (/brown sugar/.test(lower)) return formatMetricAmount(v * 200, 'g');
+                if (/sugar/.test(lower)) return formatMetricAmount(v * 200, 'g');
+                if (/butter/.test(lower)) return formatMetricAmount(v * 227, 'g');
+                if (/rice/.test(lower)) return formatMetricAmount(v * 185, 'g');
+                if (/oats/.test(lower)) return formatMetricAmount(v * 90, 'g');
+                if (/cheese|parmesan|cheddar/.test(lower)) return formatMetricAmount(v * 110, 'g');
+                if (/coriander|parsley|basil|herbs|spinach/.test(lower)) return formatMetricAmount(v * 30, 'g');
+                if (/yoghurt|yogurt|sour cream/.test(lower)) return formatMetricAmount(v * 240, 'g');
+                return formatMetricAmount(v * 240, 'ml');
+            });
+
+            return out;
+        }
+
+        function convertRecipeToUK(r) {
+            return {
+                ...r,
+                ingredients: (r.ingredients || []).map(i => convertTextToUK(i, true)),
+                steps: (r.steps || []).map(s => convertTextToUK(s, false)),
+                notes: r.notes ? convertTextToUK(r.notes, false) : ''
+            };
+        }
+
+        function convertManualFieldsToUK() {
+            const ingEl = document.getElementById('m-ingredients');
+            const stepEl = document.getElementById('m-steps');
+            const notesEl = document.getElementById('m-notes');
+            ingEl.value = ingEl.value.split('\n').map(l => convertTextToUK(l, true)).join('\n');
+            stepEl.value = stepEl.value.split('\n').map(l => convertTextToUK(l, false)).join('\n');
+            if (notesEl.value) notesEl.value = notesEl.value.split('\n').map(l => convertTextToUK(l, false)).join('\n');
+            showToast('Converted ingredients & steps to UK Metric (g, ml, °C)!', 'success');
+        }
+
+        // =========================================================
+        // PERSISTENCE & BAKED GITHUB SYNC
+        // =========================================================
+        function saveRecipes() {
+            try { localStorage.setItem(STORAGE_KEY, JSON.stringify(recipes)); } catch (e) {}
+        }
+
+        function saveShoppingList() {
+            try { localStorage.setItem(SHOP_STORAGE_KEY, JSON.stringify(shoppingList)); } catch (e) {}
+        }
+
+        function loadState() {
+            let bakedRecipes = null;
+            try {
+                const bakedEl = document.getElementById('baked-recipes-data');
+                if (bakedEl && bakedEl.textContent.trim() && bakedEl.textContent.trim() !== 'null') {
+                    const parsed = JSON.parse(bakedEl.textContent.trim());
+                    if (Array.isArray(parsed) && parsed.length > 0) bakedRecipes = parsed;
+                }
+            } catch (e) {}
+
+            let stored = null;
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw) stored = JSON.parse(raw);
+            } catch (e) {}
+
+            if (Array.isArray(stored) && stored.length > 0) {
+                recipes = stored;
+                // Merge any newly baked recipes (e.g., from a GitHub Pages update) without duplicating
+                if (bakedRecipes) {
+                    let added = 0;
+                    for (const br of bakedRecipes) {
+                        const exists = recipes.some(r =>
+                            r.id === br.id ||
+                            (br.sourceUrl && normalizeUrl(r.sourceUrl) === normalizeUrl(br.sourceUrl)) ||
+                            normalizeTitle(r.title) === normalizeTitle(br.title)
+                        );
+                        if (!exists) {
+                            recipes.unshift(br);
+                            added++;
+                        }
+                    }
+                    if (added > 0) {
+                        saveRecipes();
+                        showToast(`Synced ${added} new recipe${added > 1 ? 's' : ''} from updated book!`, 'success');
+                    }
+                }
+            } else if (bakedRecipes) {
+                recipes = bakedRecipes;
+                saveRecipes();
+            } else {
+                recipes = JSON.parse(JSON.stringify(DEFAULT_DEMO_RECIPES));
+                saveRecipes();
+            }
+
+            // Clean any leftover HTML entities in titles
+            let cleaned = false;
+            recipes.forEach(r => {
+                const dec = decodeHtmlEntities(r.title);
+                if (dec !== r.title) { r.title = dec; cleaned = true; }
+            });
+            if (cleaned) saveRecipes();
+
+            try {
+                const sRaw = localStorage.getItem(SHOP_STORAGE_KEY);
+                if (sRaw) shoppingList = JSON.parse(sRaw) || [];
+            } catch (e) { shoppingList = []; }
+
+            updateApiKeyIndicator();
+        }
+
+        function clearDemoRecipes() {
+            const demoCount = recipes.filter(r => r.isDemo).length;
+            if (!demoCount) {
+                showToast('No preloaded demo recipes left to clear.', 'info');
+                return;
+            }
+            if (!confirm(`Remove ${demoCount} preloaded demo recipes? Your own added recipes will be kept.`)) return;
+            recipes = recipes.filter(r => !r.isDemo);
+            saveRecipes();
+            updateCategoryCounts();
+            buildMoodDropdown();
+            renderRecipes();
+            showToast(`Cleared ${demoCount} demo recipes.`, 'success');
+        }
+
+        // =========================================================
+        // API KEY SETTINGS (PRIVATE DEVICE-ONLY)
+        // =========================================================
+        function getApiKey() {
+            try {
+                return localStorage.getItem(API_KEY_STORAGE) || '';
+            } catch (e) { return ''; }
+        }
+
+        function updateApiKeyIndicator() {
+            const dot = document.getElementById('api-key-status-dot');
+            if (!dot) return;
+            const hasKey = Boolean(getApiKey());
+            dot.className = `w-2 h-2 rounded-full ${hasKey ? 'bg-yellowtip shadow-[0_0_6px_#e8ca58]' : 'bg-slatecopy/40'}`;
+        }
+
+        function openSettingsModal() {
+            document.getElementById('settings-api-key').value = getApiKey();
+            document.getElementById('settings-modal').classList.remove('hidden');
+        }
+
+        function closeSettingsModal() {
+            document.getElementById('settings-modal').classList.add('hidden');
+        }
+
+        function saveApiKeySetting() {
+            const val = document.getElementById('settings-api-key').value.trim();
+            try {
+                if (val) localStorage.setItem(API_KEY_STORAGE, val);
+                else localStorage.removeItem(API_KEY_STORAGE);
+            } catch (e) {}
+            updateApiKeyIndicator();
+            closeSettingsModal();
+            showToast(val ? 'API key saved privately on this device.' : 'Saved API key cleared.', 'success');
+        }
+
+        function clearApiKeySetting() {
+            try { localStorage.removeItem(API_KEY_STORAGE); } catch (e) {}
+            document.getElementById('settings-api-key').value = '';
+            updateApiKeyIndicator();
+            showToast('Removed saved API key.', 'info');
+        }
+
+        // =========================================================
+        // NAVIGATION, SEARCH & MOOD DROPDOWN
+        // =========================================================
+        function selectCategory(cat) {
+            currentCategory = cat;
+            updateNavHighlight();
+            renderRecipes();
+            toggleMobileSidebar(false);
+        }
+
+        function updateNavHighlight() {
+            document.querySelectorAll('.nav-cat-btn').forEach(btn => {
+                const active = btn.dataset.cat === currentCategory;
+                btn.classList.toggle('bg-bistro-card', active);
+                btn.classList.toggle('text-yellowtip', active);
+                btn.classList.toggle('border', active);
+                btn.classList.toggle('border-brass/35', active);
+                btn.classList.toggle('text-ivory/85', !active);
+                btn.classList.toggle('hover:bg-bistro-card/60', !active);
+            });
+            const heading = document.getElementById('view-heading');
+            if (heading) heading.textContent = currentCategory === 'All' ? 'All Recipes' : currentCategory;
+        }
+
+        function updateCategoryCounts() {
+            const cats = ['Breakfast', 'Brunch', 'Lunch', 'Starters', 'Mains', 'Desserts', 'Snacks', 'Drinks', 'Bread', 'Cakes', 'Cookies'];
+            const allEl = document.getElementById('count-All');
+            if (allEl) allEl.textContent = recipes.length;
+            cats.forEach(c => {
+                const el = document.getElementById(`count-${c}`);
+                if (el) el.textContent = recipes.filter(r => r.category === c).length;
+            });
+            const bakingEl = document.getElementById('count-Baking');
+            if (bakingEl) bakingEl.textContent = recipes.filter(r => ['Bread', 'Cakes', 'Cookies'].includes(r.category)).length;
+        }
+
+        function setSearchMode(mode) {
+            searchMode = mode;
+            const mainBtn = document.getElementById('mode-main-btn');
+            const allBtn = document.getElementById('mode-all-btn');
+            if (mode === 'main') {
+                mainBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold brass-gradient transition';
+                allBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold text-slatecopy hover:text-ivory transition';
+            } else {
+                allBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold brass-gradient transition';
+                mainBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold text-slatecopy hover:text-ivory transition';
+            }
+            renderRecipes();
+        }
+
+        function handleSearchInput() {
+            const el = document.getElementById('search-input');
+            searchQuery = el.value.trim();
+            document.getElementById('clear-search-btn').classList.toggle('hidden', !searchQuery);
+            renderRecipes();
+        }
+
+        function clearSearch() {
+            document.getElementById('search-input').value = '';
+            searchQuery = '';
+            document.getElementById('clear-search-btn').classList.add('hidden');
+            renderRecipes();
+        }
+
+        function toggleMoodDropdown(force) {
+            const panel = document.getElementById('mood-dropdown-panel');
+            const chev = document.getElementById('mood-chevron');
+            const open = typeof force === 'boolean' ? force : panel.classList.contains('hidden');
+            panel.classList.toggle('hidden', !open);
+            chev.style.transform = open ? 'rotate(180deg)' : 'rotate(0deg)';
+        }
+
+        document.addEventListener('click', (e) => {
+            const panel = document.getElementById('mood-dropdown-panel');
+            const btn = document.getElementById('mood-dropdown-btn');
+            if (panel && !panel.classList.contains('hidden') && !panel.contains(e.target) && !btn.contains(e.target)) {
+                toggleMoodDropdown(false);
+            }
+        });
+
+        function buildMoodDropdown() {
+            const heroCounts = new Map();
+            const flavorCounts = new Map();
+            recipes.forEach(r => {
+                (r.heroIngredients || []).forEach(h => {
+                    const k = h.trim();
+                    if (k) heroCounts.set(k, (heroCounts.get(k) || 0) + 1);
+                });
+                (r.flavorTags || []).forEach(f => {
+                    const k = f.trim();
+                    if (k) flavorCounts.set(k, (flavorCounts.get(k) || 0) + 1);
+                });
+            });
+
+            const heroList = [...heroCounts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+            const flavorList = [...flavorCounts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+
+            const heroWrap = document.getElementById('mood-hero-chips');
+            const flavorWrap = document.getElementById('mood-flavor-chips');
+            heroWrap.innerHTML = '';
+            flavorWrap.innerHTML = '';
+
+            heroList.forEach(([val, count]) => {
+                const active = activeMoods.some(m => m.type === 'hero' && m.value.toLowerCase() === val.toLowerCase());
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = `px-2.5 py-1 rounded-full text-xs font-medium border transition ${active ? 'brass-gradient border-transparent font-semibold' : 'bg-bistro-canvas border-bistro-border text-ivory hover:border-yellowtip/60'}`;
+                btn.textContent = `${val} (${count})`;
+                btn.addEventListener('click', () => toggleMoodFilter('hero', val));
+                heroWrap.appendChild(btn);
+            });
+
+            flavorList.forEach(([val, count]) => {
+                const active = activeMoods.some(m => m.type === 'flavor' && m.value.toLowerCase() === val.toLowerCase());
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = `px-2.5 py-1 rounded-full text-xs font-medium border transition ${active ? 'brass-gradient border-transparent font-semibold' : 'bg-bistro-canvas border-bistro-border text-slatecopy hover:text-ivory hover:border-brass/50'}`;
+                btn.textContent = `${val} (${count})`;
+                btn.addEventListener('click', () => toggleMoodFilter('flavor', val));
+                flavorWrap.appendChild(btn);
+            });
+
+            renderActiveMoodBar();
+        }
+
+        function toggleMoodFilter(type, value) {
+            const idx = activeMoods.findIndex(m => m.type === type && m.value.toLowerCase() === value.toLowerCase());
+            if (idx >= 0) activeMoods.splice(idx, 1);
+            else activeMoods.push({ type, value });
+            buildMoodDropdown();
+            renderRecipes();
+        }
+
+        function clearMoodFilters() {
+            activeMoods = [];
+            buildMoodDropdown();
+            renderRecipes();
+        }
+
+        function renderActiveMoodBar() {
+            const bar = document.getElementById('active-mood-bar');
+            const pills = document.getElementById('active-mood-pills');
+            const badge = document.getElementById('mood-active-badge');
+            badge.textContent = activeMoods.length;
+            badge.classList.toggle('hidden', activeMoods.length === 0);
+            bar.classList.toggle('hidden', activeMoods.length === 0);
+            pills.innerHTML = '';
+            activeMoods.forEach(m => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'px-2.5 py-1 rounded-full bg-bistro-card border border-yellowtip/50 text-yellowtip text-[11px] font-semibold flex items-center gap-1.5 hover:bg-bistro-elevated transition';
+                btn.innerHTML = `<span>${escapeHtml(m.value)}</span><span class="opacity-70">✕</span>`;
+                btn.addEventListener('click', () => toggleMoodFilter(m.type, m.value));
+                pills.appendChild(btn);
+            });
+        }
+
+        function resetAllFilters() {
+            currentCategory = 'All';
+            clearSearch();
+            clearMoodFilters();
+            updateNavHighlight();
+            renderRecipes();
+        }
+
+        function toggleAutoCookMode() {
+            autoCookMode = !autoCookMode;
+            const btn = document.getElementById('auto-cook-toggle');
+            const label = document.getElementById('auto-cook-label');
+            if (btn && label) {
+                label.textContent = autoCookMode ? 'Direct Cook: ON' : 'Direct Cook: OFF';
+                btn.className = autoCookMode
+                    ? 'px-3 py-1.5 rounded-xl brass-gradient text-xs font-bold flex items-center gap-1.5 shadow transition'
+                    : 'px-3 py-1.5 rounded-xl bg-bistro-panel hover:bg-bistro-card border border-bistro-border text-xs font-semibold text-slatecopy flex items-center gap-1.5 transition';
+            }
+            showToast(autoCookMode ? 'Direct Cook ON — tapping any recipe opens straight into Cook Mode.' : 'Direct Cook OFF — tapping a recipe opens its overview.', 'info');
+        }
+
+        function evaluateRecipeMatch(r) {
+            if (currentCategory !== 'All' && r.category !== currentCategory) return null;
+
+            for (const mood of activeMoods) {
+                const target = mood.value.toLowerCase();
+                if (mood.type === 'hero') {
+                    const hit = (r.heroIngredients || []).some(h => h.toLowerCase() === target);
+                    if (!hit) return null;
+                } else {
+                    const hit = (r.flavorTags || []).some(f => f.toLowerCase() === target);
+                    if (!hit) return null;
+                }
+            }
+
+            if (!searchQuery) return { reason: null };
+
+            const q = searchQuery.toLowerCase();
+            const inHero = (r.heroIngredients || []).some(h => h.toLowerCase().includes(q));
+            const inTitle = r.title.toLowerCase().includes(q);
+            const inFlavor = (r.flavorTags || []).some(f => f.toLowerCase().includes(q));
+            const inIngredients = (r.ingredients || []).some(i => !isSectionHeader(i) && i.toLowerCase().includes(q));
+
+            if (inHero) return { reason: 'Hero Element' };
+            if (inTitle) return { reason: 'Title Match' };
+            if (inFlavor) return { reason: 'Flavour Match' };
+            if (searchMode === 'all' && inIngredients) return { reason: 'Minor Ingredient' };
+            return null;
+        }
+
+        function renderRecipes() {
+            const grid = document.getElementById('recipe-grid');
+            const empty = document.getElementById('empty-state');
+            const countLabel = document.getElementById('result-count-label');
+            grid.innerHTML = '';
+
+            const matched = [];
+            for (const r of recipes) {
+                const res = evaluateRecipeMatch(r);
+                if (res) matched.push({ recipe: r, reason: res.reason });
+            }
+
+            countLabel.textContent = `${matched.length} recipe${matched.length === 1 ? '' : 's'}`;
+            empty.classList.toggle('hidden', matched.length > 0);
+
+            matched.forEach(({ recipe: r, reason }) => {
+                const isPlaceholder = isPlaceholderBookmarkRecipe(r);
+                const card = document.createElement('article');
+                card.onclick = () => autoCookMode ? openRecipeInCookMode(r.id) : openDetailModal(r.id);
+                card.className = 'group bg-bistro-panel hover:bg-bistro-card border border-bistro-border hover:border-brass/50 rounded-2xl p-5 flex flex-col justify-between cursor-pointer transition-all duration-150 shadow-lg shadow-black/20';
+
+                const heroPills = (r.heroIngredients || []).slice(0, 3).map(h =>
+                    `<span class="px-2 py-0.5 rounded-md bg-bistro-canvas border border-yellowtip/35 text-[11px] font-medium text-yellowtip">${escapeHtml(h)}</span>`
+                ).join('');
+                const flavorPills = (r.flavorTags || []).slice(0, 3).map(f =>
+                    `<span class="px-2 py-0.5 rounded-md bg-bistro-canvas border border-bistro-border text-[11px] text-slatecopy">${escapeHtml(f)}</span>`
+                ).join('');
+
+                const reasonBadge = reason
+                    ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${reason === 'Minor Ingredient' ? 'bg-bistro-canvas text-slatecopy border border-bistro-border' : 'bg-yellowtip/15 text-yellowtip border border-yellowtip/40'}">${escapeHtml(reason)}</span>`
+                    : '';
+
+                const placeholderBadge = isPlaceholder
+                    ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-950/60 text-yellowtip border border-brass/40">Pending Fetch</span>`
+                    : '';
+
+                card.innerHTML = `
+                    <div>
+                        <div class="flex items-center justify-between gap-2 mb-2.5">
+                            <span class="text-[10px] font-bold uppercase tracking-[0.16em] text-brass">${escapeHtml(r.category)}</span>
+                            <div class="flex items-center gap-1.5">${placeholderBadge}${reasonBadge}</div>
+                        </div>
+                        <h3 class="font-serif text-lg font-bold text-ivory group-hover:text-yellowtip transition leading-snug mb-3">${escapeHtml(r.title)}</h3>
+                        <div class="flex flex-wrap gap-1.5 mb-4">
+                            ${heroPills}
+                            ${flavorPills}
+                        </div>
+                    </div>
+                    <div class="pt-3 border-t border-bistro-border/70 flex items-center justify-between gap-2 text-xs text-slatecopy">
+                        <div class="flex items-center gap-3 min-w-0">
+                            <span class="truncate">⏱️ ${escapeHtml(r.cookTime || r.prepTime || 'Quick')}</span>
+                            <span class="shrink-0">${(r.ingredients || []).filter(i => !isSectionHeader(i)).length} ingredients</span>
+                        </div>
+                        <button type="button" onclick="event.stopPropagation(); openRecipeInCookMode('${r.id}')" class="px-2.5 py-1 rounded-lg bg-bistro-canvas hover:bg-yellowtip hover:text-bistro-canvas border border-brass/40 text-[11px] font-semibold text-yellowtip transition shrink-0 flex items-center gap-1">🔥 Cook</button>
+                    </div>
+                `;
+                grid.appendChild(card);
+            });
+        }
+
+        // =========================================================
+        // PLACEHOLDER BOOKMARK DETECTION & BANNER
+        // =========================================================
+        function isPlaceholderBookmarkRecipe(r) {
+            if (!r || !r.sourceUrl) return false;
+            const firstIng = (r.ingredients || [])[0] || '';
+            return /open source link or paste text/i.test(firstIng);
+        }
+
+        function updatePendingBookmarksBanner() {
+            const pending = recipes.filter(isPlaceholderBookmarkRecipe);
+            const banner = document.getElementById('pending-bookmarks-banner');
+            const text = document.getElementById('pending-bookmarks-text');
+            if (!banner) return;
+            if (pending.length === 0 && !batchFetchRunning) {
+                banner.classList.add('hidden');
+                return;
+            }
+            banner.classList.remove('hidden');
+            text.textContent = `${pending.length} bookmarked recipe${pending.length === 1 ? '' : 's'} waiting for full ingredients & method`;
+        }
+
+        // =========================================================
+        // ADD / EDIT MODAL & DUPLICATE DETECTION
+        // =========================================================
+        function openAddModal(tab = 'extract') {
+            document.getElementById('m-edit-id').value = '';
+            document.getElementById('add-modal-title').textContent = 'Add / Import Recipe';
+            document.getElementById('add-modal-tabs').classList.remove('hidden');
+            ['m-title', 'm-servings', 'm-prep', 'm-cook', 'm-hero', 'm-flavors', 'm-source', 'm-ingredients', 'm-steps', 'm-notes', 'extract-url', 'extract-raw'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.value = '';
+            });
+            document.getElementById('m-category').value = 'Mains';
+            document.getElementById('dup-warning-banner').classList.add('hidden');
+            duplicateCandidateId = null;
+            switchAddTab(tab);
+            document.getElementById('add-modal').classList.remove('hidden');
+        }
+
+        function closeAddModal() {
+            document.getElementById('add-modal').classList.add('hidden');
+        }
+
+        function switchAddTab(tab) {
+            ['extract', 'manual', 'bookmarks'].forEach(t => {
+                document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tab);
+                const btn = document.getElementById(`tab-btn-${t}`);
+                const active = t === tab;
+                btn.className = `add-tab-btn px-4 py-2 text-xs font-semibold rounded-t-xl border-b-2 transition ${active ? 'border-yellowtip text-yellowtip bg-bistro-card/60' : 'border-transparent text-slatecopy hover:text-ivory'}`;
+            });
+        }
+
+        function findDuplicateRecipe(title, sourceUrl, excludeId = '') {
+            const normUrl = normalizeUrl(sourceUrl);
+            const normTitle = normalizeTitle(title);
+            for (const r of recipes) {
+                if (excludeId && r.id === excludeId) continue;
+                if (normUrl && r.sourceUrl && normalizeUrl(r.sourceUrl) === normUrl) {
+                    return { recipe: r, reason: 'Same source URL' };
+                }
+                if (normTitle && normTitle.length > 3 && normalizeTitle(r.title) === normTitle) {
+                    return { recipe: r, reason: 'Same recipe title' };
+                }
+            }
+            return null;
+        }
+
+        function checkManualDuplicate() {
+            const editId = document.getElementById('m-edit-id').value;
+            const title = document.getElementById('m-title').value.trim();
+            const source = document.getElementById('m-source').value.trim();
+            const match = findDuplicateRecipe(title, source, editId);
+            const banner = document.getElementById('dup-warning-banner');
+            const text = document.getElementById('dup-warning-text');
+            if (match) {
+                duplicateCandidateId = match.recipe.id;
+                text.textContent = `${match.reason}: "${match.recipe.title}" is already in your book.`;
+                banner.classList.remove('hidden');
+            } else {
+                duplicateCandidateId = null;
+                banner.classList.add('hidden');
+            }
+        }
+
+        function viewDuplicateExisting() {
+            if (!duplicateCandidateId) return;
+            const id = duplicateCandidateId;
+            closeAddModal();
+            openDetailModal(id);
+        }
+
+        function saveManualRecipe(forceDuplicate = false) {
+            const editId = document.getElementById('m-edit-id').value;
+            const title = document.getElementById('m-title').value.trim();
+            if (!title) {
+                showToast('Please enter a recipe title.', 'error');
+                return;
+            }
+
+            const sourceUrl = document.getElementById('m-source').value.trim();
+            if (!forceDuplicate && !editId) {
+                const dup = findDuplicateRecipe(title, sourceUrl, '');
+                if (dup) {
+                    checkManualDuplicate();
+                    if (!confirm(`"${dup.recipe.title}" already exists (${dup.reason}). Save a duplicate copy anyway?`)) {
+                        return;
+                    }
+                }
+            }
+
+            const ingredients = document.getElementById('m-ingredients').value
+                .split('\n').map(s => s.trim()).filter(Boolean);
+            const steps = document.getElementById('m-steps').value
+                .split('\n').map(s => s.trim().replace(/^\d+[\.\)]\s*/, '')).filter(Boolean);
+
+            const recipeObj = {
+                id: editId || ('rec-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6)),
+                isDemo: false,
+                title: decodeHtmlEntities(title),
+                category: document.getElementById('m-category').value,
+                servings: document.getElementById('m-servings').value.trim() || '4 servings',
+                prepTime: document.getElementById('m-prep').value.trim(),
+                cookTime: document.getElementById('m-cook').value.trim(),
+                heroIngredients: document.getElementById('m-hero').value.split(',').map(s => s.trim()).filter(Boolean),
+                flavorTags: document.getElementById('m-flavors').value.split(',').map(s => s.trim()).filter(Boolean),
+                sourceUrl,
+                ingredients: ingredients.length ? ingredients : ['Ingredients not added yet.'],
+                steps: steps.length ? steps : ['Method not added yet.'],
+                notes: document.getElementById('m-notes').value.trim()
+            };
+
+            if (editId) {
+                const idx = recipes.findIndex(r => r.id === editId);
+                if (idx >= 0) recipes[idx] = recipeObj;
+            } else {
+                recipes.unshift(recipeObj);
+            }
+
+            saveRecipes();
+            closeAddModal();
+
+            // Reveal saved recipe immediately
+            if (currentCategory !== 'All' && currentCategory !== recipeObj.category) {
+                currentCategory = 'All';
+                updateNavHighlight();
+            }
+            if (searchQuery) clearSearch();
+            if (activeMoods.length) clearMoodFilters();
+
+            updateCategoryCounts();
+            buildMoodDropdown();
+            renderRecipes();
+            updatePendingBookmarksBanner();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+            showToast(editId ? `Updated "${recipeObj.title}"` : `Saved "${recipeObj.title}" to your book!`, 'success');
+        }
+
+        // =========================================================
+        // AI SMART EXTRACT & OFFLINE FALLBACK PARSER
+        // =========================================================
+        async function callGeminiRecipeExtractor(promptText, useSearchGrounding = false) {
+            const apiKey = getApiKey();
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${encodeURIComponent(apiKey)}`;
+
+            const systemInstruction = `You are a meticulous UK chef and recipe archivist.
+Extract the EXACT recipe provided and return ONLY valid JSON (no markdown code fences).
+
+CRITICAL FIDELITY & SUB-RECIPE RULES:
+1. NEVER invent, substitute, simplify, or rewrite the author's recipe from memory.
+2. PRESERVE ALL SUB-RECIPE SECTIONS & RATIOS: If the recipe has distinct components (e.g., "For the Masala Paste", "For the Marinade", "For the Sauce", "For the Glaze") and specifies how much of one component is used in another (e.g., "use 3 tbsp of the masala paste"), you MUST keep every sub-recipe separate using "### Section Name" heading lines in both "ingredients" and "steps", and keep all exact component quantities and references intact.
+3. STRICT ANTI-HALLUCINATION RULE FOR LINKS: If you are only given a URL (without full pasted recipe text) and cannot access the actual complete ingredient list and method from that exact webpage, DO NOT make up a generic version of the dish. Instead, return ONLY:
+   {"unreadable": true, "reason": "Full recipe could not be read from this link — please copy and paste the recipe text into Smart Extract."}
+4. UK METRIC CONVERSION: Convert all measurements strictly to UK Metric (g, kg, ml, L, °C) and UK culinary terms (plain flour, double cream, passata for US canned tomato purée, spring onions, fresh coriander, bicarbonate of soda, flaky sea salt, etc.) without changing the author's ratios or ingredients.
+
+Return JSON with these exact keys when readable:
+{
+  "unreadable": false,
+  "title": "Clean recipe title without site suffix",
+  "category": "Breakfast" | "Brunch" | "Lunch" | "Starters" | "Mains" | "Desserts" | "Snacks" | "Drinks" | "Bread" | "Cakes" | "Cookies",
+  "servings": "e.g. 4 servings",
+  "prepTime": "e.g. 15 mins",
+  "cookTime": "e.g. 30 mins",
+  "heroIngredients": ["Main star ingredients ONLY, e.g. Chicken, Steak, Parsley only if hero like chimichurri"],
+  "flavorTags": ["3-5 concise flavour/style tags, e.g. Cajun, Spicy, Comfort, Quick"],
+  "ingredients": ["### For the Paste (only if recipe has sections)", "exact ingredient converted to UK Metric"],
+  "steps": ["### For the Paste (only if recipe has sections)", "exact method step with temperatures in °C"],
+  "notes": "Brief chef note if helpful (include any yield/storage/Instant Pot/Slow Cooker notes)"
+}`;
+
+            const payload = {
+                systemInstruction: { parts: [{ text: systemInstruction }] },
+                contents: [{ parts: [{ text: promptText }] }]
+            };
+            if (useSearchGrounding) {
+                payload.tools = [{ google_search: {} }];
+            }
+
+            let resp = null;
+            const delays = [1000, 2000, 4000];
+            for (let attempt = 0; attempt <= delays.length; attempt++) {
+                resp = await fetch(url, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                if (resp.ok || (resp.status !== 429 && resp.status < 500) || attempt === delays.length) {
+                    break;
+                }
+                await new Promise(res => setTimeout(res, delays[attempt]));
+            }
+
+            if (!resp || !resp.ok) throw new Error(`AI request failed (${resp ? resp.status : 'network'})`);
+            const data = await resp.json();
+            const rawText = data?.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('\n') || '';
+            const jsonMatch = rawText.match(/\{[\s\S]*\}/);
+            if (!jsonMatch) throw new Error('No JSON returned');
+            const parsed = JSON.parse(jsonMatch[0]);
+            if (parsed.unreadable) return parsed;
+            return convertRecipeToUK(parsed);
+        }
+
+        function localFallbackParse(raw, url) {
+            const lines = raw.split('\n').map(l => l.trim()).filter(Boolean);
+            const title = lines[0] ? lines[0].slice(0, 80) : 'Untitled Recipe';
+            const ingIdx = lines.findIndex(l => /^ingredients/i.test(l));
+            const stepIdx = lines.findIndex(l => /^(instructions|method|directions|steps)/i.test(l));
+            let ingredients = [];
+            let steps = [];
+            if (ingIdx !== -1 && stepIdx > ingIdx) {
+                ingredients = lines.slice(ingIdx + 1, stepIdx);
+                steps = lines.slice(stepIdx + 1);
+            } else {
+                ingredients = lines.filter(l => /^[-•*\d½¼¾]/.test(l)).slice(0, 25);
+                steps = lines.filter(l => l.length > 45).slice(0, 15);
+            }
+            return convertRecipeToUK({
+                title,
+                category: 'Mains',
+                servings: '4 servings',
+                prepTime: '',
+                cookTime: '',
+                heroIngredients: [],
+                flavorTags: [],
+                sourceUrl: url,
+                ingredients: ingredients.map(i => i.replace(/^[-•*]\s*/, '')),
+                steps: steps.map(s => s.replace(/^\d+[\.\)]\s*/, '')),
+                notes: ''
+            });
+        }
+
+        async function runSmartExtract() {
+            const url = document.getElementById('extract-url').value.trim();
+            const raw = document.getElementById('extract-raw').value.trim();
+            if (!url && !raw) {
+                showToast('Paste recipe text or enter a link first.', 'error');
+                return;
+            }
+
+            const btn = document.getElementById('run-extract-btn');
+            const orig = btn.innerHTML;
+            btn.disabled = true;
+            btn.innerHTML = '<span>⏳</span> Extracting &amp; converting to UK Metric...';
+
+            try {
+                const prompt = raw
+                    ? `Source URL: ${url || 'None'}\n\nRAW RECIPE CONTENT:\n${raw}`
+                    : `Find and extract the full, exact recipe from this URL: ${url}. Preserve all sub-recipe sections (using ### headings) and exact ratios, and convert all measurements to UK Metric (g, ml, °C). If you cannot read the full recipe from this exact page, return {"unreadable": true}.`;
+
+                let extracted;
+                try {
+                    extracted = await callGeminiRecipeExtractor(prompt, Boolean(url && !raw));
+                } catch (aiErr) {
+                    if (raw) {
+                        extracted = localFallbackParse(raw, url);
+                        showToast('Used offline UK Metric parser (add an optional AI key in Settings for AI extraction).', 'info');
+                    } else {
+                        throw aiErr;
+                    }
+                }
+
+                if (extracted && extracted.unreadable) {
+                    showToast(extracted.reason || 'Full recipe not readable from that link — please copy & paste the recipe text instead.', 'error');
+                    return;
+                }
+
+                // Populate Manual Review Tab
+                const validCats = ['Breakfast', 'Brunch', 'Lunch', 'Starters', 'Mains', 'Desserts', 'Snacks', 'Drinks', 'Bread', 'Cakes', 'Cookies'];
+                document.getElementById('m-title').value = decodeHtmlEntities(extracted.title || '');
+                document.getElementById('m-category').value = validCats.includes(extracted.category) ? extracted.category : 'Mains';
+                document.getElementById('m-servings').value = extracted.servings || '';
+                document.getElementById('m-prep').value = extracted.prepTime || '';
+                document.getElementById('m-cook').value = extracted.cookTime || '';
+                document.getElementById('m-hero').value = (extracted.heroIngredients || []).join(', ');
+                document.getElementById('m-flavors').value = (extracted.flavorTags || []).join(', ');
+                document.getElementById('m-source').value = url || extracted.sourceUrl || '';
+                document.getElementById('m-ingredients').value = (extracted.ingredients || []).join('\n');
+                document.getElementById('m-steps').value = (extracted.steps || []).join('\n');
+                document.getElementById('m-notes').value = extracted.notes || '';
+
+                switchAddTab('manual');
+                checkManualDuplicate();
+                showToast('Extracted in UK Metric! Review and click Save Recipe to Book.', 'success');
+            } catch (err) {
+                showToast('Could not extract from link alone. Try copying & pasting the recipe text into the box.', 'error');
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = orig;
+            }
+        }
+
+        // =========================================================
+        // BOOKMARKS (.HTML) IMPORTER & BATCH AI FETCH
+        // =========================================================
+        function handleBookmarkFile(event) {
+            const file = event.target.files?.[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                const html = e.target.result;
+                const doc = new DOMParser().parseFromString(html, 'text/html');
+                const results = [];
+                const seenUrls = new Set();
+
+                function walkDL(dl, folderPath) {
+                    if (!dl) return;
+                    const children = Array.from(dl.children);
+                    for (let i = 0; i < children.length; i++) {
+                        const node = children[i];
+                        if (node.tagName === 'DT') {
+                            const h3 = node.querySelector(':scope > H3');
+                            const a = node.querySelector(':scope > A');
+                            const nestedDL = node.querySelector(':scope > DL') || (children[i + 1]?.tagName === 'DL' ? children[i + 1] : null);
+
+                            if (h3 && nestedDL) {
+                                const name = decodeHtmlEntities(h3.textContent.trim());
+                                const nextPath = folderPath ? `${folderPath} / ${name}` : name;
+                                walkDL(nestedDL, nextPath);
+                            } else if (a && a.href && /^https?:\/\//i.test(a.href)) {
+                                const title = decodeHtmlEntities(a.textContent.trim() || a.href);
+                                const norm = normalizeUrl(a.href);
+                                const inBook = Boolean(findDuplicateRecipe(title, a.href));
+                                const dupInFile = seenUrls.has(norm);
+                                seenUrls.add(norm);
+                                results.push({
+                                    title,
+                                    url: a.href,
+                                    folder: folderPath || 'Bookmarks',
+                                    inBook,
+                                    dupInFile,
+                                    selected: !inBook && !dupInFile
+                                });
+                            }
+                        } else if (node.tagName === 'DL') {
+                            walkDL(node, folderPath);
+                        }
+                    }
+                }
+
+                const rootDL = doc.querySelector('DL');
+                if (rootDL) walkDL(rootDL, '');
+                else {
+                    doc.querySelectorAll('a[href^="http"]').forEach(a => {
+                        const title = decodeHtmlEntities(a.textContent.trim() || a.href);
+                        const norm = normalizeUrl(a.href);
+                        const inBook = Boolean(findDuplicateRecipe(title, a.href));
+                        const dupInFile = seenUrls.has(norm);
+                        seenUrls.add(norm);
+                        results.push({ title, url: a.href, folder: 'Bookmarks', inBook, dupInFile, selected: !inBook && !dupInFile });
+                    });
+                }
+
+                parsedBookmarks = results;
+                document.getElementById('bookmark-preview-wrap').classList.remove('hidden');
+                renderBookmarkPreview();
+                event.target.value = '';
+            };
+            reader.readAsText(file);
+        }
+
+        function getFilteredBookmarks() {
+            const onlyRecipes = document.getElementById('bm-filter-recipes').checked;
+            if (!onlyRecipes) return parsedBookmarks;
+            return parsedBookmarks.filter(b => /recipe/i.test(b.folder));
+        }
+
+        function renderBookmarkPreview() {
+            const list = document.getElementById('bookmark-list');
+            const summary = document.getElementById('bm-summary-label');
+            const filtered = getFilteredBookmarks();
+            const newCount = filtered.filter(b => !b.inBook && !b.dupInFile).length;
+            summary.textContent = `Showing ${filtered.length} links (${newCount} new, ${filtered.length - newCount} duplicates skipped)`;
+
+            list.innerHTML = '';
+            if (!filtered.length) {
+                list.innerHTML = `<p class="text-xs text-slatecopy p-3 text-center">No links found in a "recipes" folder. Try unchecking the folder filter above.</p>`;
+                return;
+            }
+
+            filtered.forEach((bm) => {
+                const idx = parsedBookmarks.indexOf(bm);
+                const statusTag = bm.inBook
+                    ? `<span class="px-1.5 py-0.5 rounded bg-bistro-card text-slatecopy text-[10px]">Already in Book</span>`
+                    : bm.dupInFile
+                        ? `<span class="px-1.5 py-0.5 rounded bg-bistro-card text-slatecopy text-[10px]">Duplicate in File</span>`
+                        : '';
+
+                const label = document.createElement('label');
+                label.className = `flex items-start gap-2.5 p-2.5 rounded-xl bg-bistro-canvas border border-bistro-border cursor-pointer text-xs ${bm.inBook || bm.dupInFile ? 'opacity-60' : ''}`;
+                label.innerHTML = `
+                    <input type="checkbox" ${bm.selected ? 'checked' : ''} onchange="parsedBookmarks[${idx}].selected = this.checked" class="mt-0.5 accent-yellowtip shrink-0">
+                    <div class="min-w-0 flex-1">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="font-medium text-ivory truncate">${escapeHtml(bm.title)}</span>
+                            ${statusTag}
+                        </div>
+                        <p class="text-[10px] text-slatecopy truncate mt-0.5">${escapeHtml(bm.folder)} · ${escapeHtml(bm.url)}</p>
+                    </div>
+                `;
+                list.appendChild(label);
+            });
+        }
+
+        function selectAllBookmarks(select) {
+            const filtered = getFilteredBookmarks();
+            filtered.forEach(bm => {
+                bm.selected = select ? (!bm.inBook && !bm.dupInFile) : false;
+            });
+            renderBookmarkPreview();
+        }
+
+        function importSelectedBookmarks() {
+            const chosen = getFilteredBookmarks().filter(b => b.selected);
+            if (!chosen.length) {
+                showToast('No bookmarks selected.', 'info');
+                return;
+            }
+            const autoFetch = document.getElementById('bm-auto-fetch').checked;
+            const addedIds = [];
+
+            chosen.forEach(bm => {
+                const id = 'bm-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
+                const lower = (bm.folder + ' ' + bm.title).toLowerCase();
+                let category = 'Mains';
+                if (/drink|cocktail|smoothie|mocktail|latte|coffee|tea|juice|milkshake|punch|margarita|mojito/.test(lower)) category = 'Drinks';
+                else if (/brunch|benedict|shakshuka|frittata|avocado toast/.test(lower)) category = 'Brunch';
+                else if (/breakfast|pancake|waffle|porridge|oatmeal|granola|french toast|omelette/.test(lower)) category = 'Breakfast';
+                else if (/lunch|sandwich|wrap|panini|toastie|quiche/.test(lower)) category = 'Lunch';
+                else if (/snack|hummus|popcorn|flapjack|energy ball|bites/.test(lower)) category = 'Snacks';
+                else if (/starter|appetizer|soup|salad|dip/.test(lower)) category = 'Starters';
+                else if (/bread|sourdough|focaccia|bun|loaf/.test(lower)) category = 'Bread';
+                else if (/cake|cupcake|sponge|brownie/.test(lower)) category = 'Cakes';
+                else if (/cookie|biscuit|shortbread/.test(lower)) category = 'Cookies';
+                else if (/dessert|pudding|tart|pie|ice cream|crumble/.test(lower)) category = 'Desserts';
+
+                recipes.unshift({
+                    id,
+                    isDemo: false,
+                    title: bm.title,
+                    category,
+                    servings: '',
+                    prepTime: '',
+                    cookTime: '',
+                    heroIngredients: [],
+                    flavorTags: ['Bookmarked'],
+                    sourceUrl: bm.url,
+                    ingredients: ['Open source link or paste text into Smart Extract to populate ingredients.'],
+                    steps: ['Visit the saved source link above, or click Edit / Fetch Full Recipe to populate steps.'],
+                    notes: `Imported from browser folder: ${bm.folder}`
+                });
+                addedIds.push(id);
+            });
+
+            saveRecipes();
+            closeAddModal();
+            currentCategory = 'All';
+            updateNavHighlight();
+            updateCategoryCounts();
+            buildMoodDropdown();
+            renderRecipes();
+            updatePendingBookmarksBanner();
+            showToast(`Imported ${addedIds.length} bookmark${addedIds.length > 1 ? 's' : ''}!`, 'success');
+
+            if (autoFetch) {
+                batchFetchRecipesByIds(addedIds);
+            }
+        }
+
+        async function fetchSingleRecipeFromLink() {
+            const r = recipes.find(x => x.id === currentDetailId);
+            if (!r || !r.sourceUrl) return;
+            const btn = document.getElementById('detail-fetch-btn');
+            const orig = btn.innerHTML;
+            btn.disabled = true;
+            btn.innerHTML = '⏳ Fetching...';
+            try {
+                const prompt = `Find and extract the full, exact recipe for "${r.title}" from this URL: ${r.sourceUrl}. Preserve all sub-recipe sections (using ### headings) and exact ratios, and convert all measurements to UK Metric (g, ml, °C). If you cannot read the full recipe from this exact page, return {"unreadable": true}.`;
+                const data = await callGeminiRecipeExtractor(prompt, true);
+                if (data && data.unreadable) {
+                    showToast(data.reason || 'Site blocked full reading — copy & paste the recipe text into Smart Extract to keep it 100% accurate.', 'error');
+                    return;
+                }
+                const validCats = ['Breakfast', 'Brunch', 'Lunch', 'Starters', 'Mains', 'Desserts', 'Snacks', 'Drinks', 'Bread', 'Cakes', 'Cookies'];
+                r.title = decodeHtmlEntities(data.title || r.title);
+                if (validCats.includes(data.category)) r.category = data.category;
+                if (data.servings) r.servings = data.servings;
+                if (data.prepTime) r.prepTime = data.prepTime;
+                if (data.cookTime) r.cookTime = data.cookTime;
+                if (data.heroIngredients?.length) r.heroIngredients = data.heroIngredients;
+                if (data.flavorTags?.length) r.flavorTags = data.flavorTags;
+                if (data.ingredients?.length) r.ingredients = data.ingredients;
+                if (data.steps?.length) r.steps = data.steps;
+                if (data.notes) r.notes = data.notes;
+                saveRecipes();
+                updateCategoryCounts();
+                buildMoodDropdown();
+                renderRecipes();
+                updatePendingBookmarksBanner();
+                openDetailModal(r.id);
+                showToast(`Fetched full UK Metric recipe for "${r.title}"!`, 'success');
+            } catch (err) {
+                showToast('Could not fetch from link. Copy & paste the webpage text into Smart Extract instead.', 'error');
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = orig;
+            }
+        }
+
+        function fetchAllPendingBookmarks() {
+            const ids = recipes.filter(isPlaceholderBookmarkRecipe).map(r => r.id);
+            if (ids.length) batchFetchRecipesByIds(ids);
+        }
+
+        function stopBatchFetch() {
+            batchFetchCancelled = true;
+            showToast('Stopping after current recipe...', 'info');
+        }
+
+        async function batchFetchRecipesByIds(recipeIds) {
+            if (batchFetchRunning || !recipeIds.length) return;
+            batchFetchRunning = true;
+            batchFetchCancelled = false;
+
+            const banner = document.getElementById('pending-bookmarks-banner');
+            const progWrap = document.getElementById('batch-progress-wrap');
+            const progLabel = document.getElementById('batch-progress-label');
+            const progCount = document.getElementById('batch-progress-count');
+            const progFill = document.getElementById('batch-progress-fill');
+            const fetchBtn = document.getElementById('batch-fetch-btn');
+            const stopBtn = document.getElementById('batch-stop-btn');
+
+            banner.classList.remove('hidden');
+            progWrap.classList.remove('hidden');
+            if (fetchBtn) fetchBtn.classList.add('hidden');
+            if (stopBtn) stopBtn.classList.remove('hidden');
+
+            let success = 0;
+            let unreadableCount = 0;
+            const validCats = ['Breakfast', 'Brunch', 'Lunch', 'Starters', 'Mains', 'Desserts', 'Snacks', 'Drinks', 'Bread', 'Cakes', 'Cookies'];
+
+            for (let i = 0; i < recipeIds.length; i++) {
+                if (batchFetchCancelled) break;
+                const r = recipes.find(x => x.id === recipeIds[i]);
+                if (!r || !r.sourceUrl) continue;
+
+                progLabel.textContent = `✨ Fetching: ${r.title}...`;
+                progCount.textContent = `${i + 1} / ${recipeIds.length}`;
+                progFill.style.width = `${Math.round(((i + 1) / recipeIds.length) * 100)}%`;
+
+                try {
+                    const prompt = `Find and extract the full, exact recipe for "${r.title}" from this URL: ${r.sourceUrl}. Preserve all sub-recipe sections (using ### headings) and exact ratios, and convert all measurements to UK Metric (g, ml, °C). If you cannot read the full recipe from this exact page, return {"unreadable": true}.`;
+                    const data = await callGeminiRecipeExtractor(prompt, true);
+                    if (data && data.unreadable) {
+                        unreadableCount++;
+                        continue;
+                    }
+                    r.title = decodeHtmlEntities(data.title || r.title);
+                    if (validCats.includes(data.category)) r.category = data.category;
+                    if (data.servings) r.servings = data.servings;
+                    if (data.prepTime) r.prepTime = data.prepTime;
+                    if (data.cookTime) r.cookTime = data.cookTime;
+                    if (data.heroIngredients?.length) r.heroIngredients = data.heroIngredients;
+                    if (data.flavorTags?.length) r.flavorTags = data.flavorTags;
+                    if (data.ingredients?.length) r.ingredients = data.ingredients;
+                    if (data.steps?.length) r.steps = data.steps;
+                    if (data.notes) r.notes = data.notes;
+                    success++;
+                    saveRecipes();
+                    updateCategoryCounts();
+                    buildMoodDropdown();
+                    renderRecipes();
+                } catch (e) {
+                    // Continue to next bookmark
+                }
+            }
+
+            batchFetchRunning = false;
+            progWrap.classList.add('hidden');
+            if (fetchBtn) fetchBtn.classList.remove('hidden');
+            if (stopBtn) stopBtn.classList.add('hidden');
+            updatePendingBookmarksBanner();
+            const msg = unreadableCount > 0
+                ? `Fetched ${success} of ${recipeIds.length} recipes. ${unreadableCount} blocked full reading — paste their text into Smart Extract.`
+                : `Fetched ${success} of ${recipeIds.length} recipes in UK Metric!`;
+            showToast(msg, unreadableCount > 0 ? 'info' : 'success');
+        }
+
+        // =========================================================
+        // SERVING SCALER (INGREDIENTS + METHOD INSTRUCTIONS)
+        // =========================================================
+        function formatScaledNumber(num) {
+            if (num >= 100) return String(Math.round(num));
+            const rounded = Math.round(num * 4) / 4;
+            const whole = Math.floor(rounded);
+            const frac = rounded - whole;
+            const fracMap = { 0.25: '1/4', 0.5: '1/2', 0.75: '3/4' };
+            if (fracMap[frac]) return whole ? `${whole} ${fracMap[frac]}` : fracMap[frac];
+            return String(Math.round(num * 10) / 10);
+        }
+
+        function scaleServingsText(servingsStr, factor) {
+            if (!servingsStr || factor === 1) return servingsStr;
+            return servingsStr.replace(/(\d+(?:\.\d+)?)/g, (m) => formatScaledNumber(parseFloat(m) * factor));
+        }
+
+        function scaleIngredientLine(line, factor) {
+            if (factor === 1 || isSectionHeader(line)) return line;
+            return line.replace(/^(\d+(?:\s+\d+\/\d+|\.\d+|\/\d+)?|[½¼¾⅓⅔])(?:\s*[-–]\s*(\d+(?:\s+\d+\/\d+|\.\d+|\/\d+)?))?/, (match, n1, n2) => {
+                const v1 = parseFractionStr(n1);
+                if (!v1) return match;
+                if (n2) {
+                    const v2 = parseFractionStr(n2);
+                    return `${formatScaledNumber(v1 * factor)}-${formatScaledNumber(v2 * factor)}`;
+                }
+                return formatScaledNumber(v1 * factor);
+            });
+        }
+
+        function scaleStepLine(stepText, factor) {
+            if (factor === 1 || isSectionHeader(stepText)) return stepText;
+            // Scale explicit culinary quantities without touching °C, times, cm, or tin sizes
+            return stepText.replace(/\b(\d+(?:\.\d+|\/\d+)?)(?:\s*[-–]\s*(\d+(?:\.\d+|\/\d+)?))?\s*(g|kg|ml|L|tbsp|tsp|tablespoons?|teaspoons?|cloves?|pinch(?:es)?)\b/gi, (match, n1, n2, unit) => {
+                const v1 = parseFractionStr(n1);
+                if (!v1) return match;
+                if (n2) {
+                    const v2 = parseFractionStr(n2);
+                    return `${formatScaledNumber(v1 * factor)}-${formatScaledNumber(v2 * factor)} ${unit}`;
+                }
+                return `${formatScaledNumber(v1 * factor)} ${unit}`;
+            });
+        }
+
+        function setCookScale(factor) {
+            cookScale = factor;
+            document.querySelectorAll('.scale-btn').forEach(btn => {
+                const active = parseFloat(btn.dataset.scale) === cookScale;
+                btn.className = `scale-btn px-2.5 py-1 rounded-lg text-xs font-semibold transition ${active ? 'brass-gradient' : 'text-slatecopy hover:text-ivory'}`;
+            });
+            const badge = document.getElementById('cook-scale-badge');
+            if (badge) badge.textContent = `${cookScale}x`;
+            if (!document.getElementById('detail-modal').classList.contains('hidden')) {
+                renderDetailModalContent();
+            }
+            if (!document.getElementById('cook-mode-overlay').classList.contains('hidden')) {
+                renderCookModeContent();
+            }
+        }
+
+        // =========================================================
+        // RECIPE DETAIL MODAL
+        // =========================================================
+        function openDetailModal(id) {
+            const r = recipes.find(x => x.id === id);
+            if (!r) return;
+            currentDetailId = id;
+            cookScale = 1;
+
+            document.getElementById('detail-category').textContent = r.category;
+            document.getElementById('detail-title').textContent = r.title;
+            document.getElementById('detail-meta').textContent = [
+                r.prepTime ? `Prep: ${r.prepTime}` : '',
+                r.cookTime ? `Cook: ${r.cookTime}` : ''
+            ].filter(Boolean).join(' · ');
+
+            const tagsEl = document.getElementById('detail-tags');
+            tagsEl.innerHTML = [
+                ...(r.heroIngredients || []).map(h => `<span class="px-2.5 py-0.5 rounded-full bg-bistro-canvas border border-yellowtip/40 text-xs font-medium text-yellowtip">★ ${escapeHtml(h)}</span>`),
+                ...(r.flavorTags || []).map(f => `<span class="px-2.5 py-0.5 rounded-full bg-bistro-canvas border border-bistro-border text-xs text-slatecopy">${escapeHtml(f)}</span>`)
+            ].join('');
+
+            const srcWrap = document.getElementById('detail-source-wrap');
+            const srcLink = document.getElementById('detail-source-link');
+            const fetchBtn = document.getElementById('detail-fetch-btn');
+            if (r.sourceUrl) {
+                srcWrap.classList.remove('hidden');
+                srcLink.href = ensureSafeUrl(r.sourceUrl);
+                srcLink.textContent = r.sourceUrl;
+                fetchBtn.classList.remove('hidden');
+            } else {
+                srcWrap.classList.add('hidden');
+                fetchBtn.classList.add('hidden');
+            }
+
+            const notesWrap = document.getElementById('detail-notes-wrap');
+            if (r.notes) {
+                notesWrap.classList.remove('hidden');
+                document.getElementById('detail-notes').textContent = r.notes;
+            } else {
+                notesWrap.classList.add('hidden');
+            }
+
+            setCookScale(1);
+            renderDetailModalContent();
+            document.getElementById('detail-modal').classList.remove('hidden');
+        }
+
+        function renderDetailModalContent() {
+            const r = recipes.find(x => x.id === currentDetailId);
+            if (!r) return;
+
+            const scaledServings = scaleServingsText(r.servings || '', cookScale);
+            document.getElementById('detail-servings-label').textContent = scaledServings ? `(${scaledServings})` : '';
+
+            document.getElementById('detail-ingredients').innerHTML = (r.ingredients || []).map(ing => {
+                if (isSectionHeader(ing)) {
+                    return `<li class="pt-3 first:pt-0 pb-1 text-xs font-bold uppercase tracking-[0.14em] text-brass border-b border-bistro-border/60">${escapeHtml(formatSectionHeader(ing))}</li>`;
+                }
+                return `<li class="flex items-start gap-2.5"><span class="text-yellowtip mt-1 text-xs">●</span><span>${escapeHtml(scaleIngredientLine(ing, cookScale))}</span></li>`;
+            }).join('');
+
+            let stepNum = 0;
+            document.getElementById('detail-steps').innerHTML = (r.steps || []).map((st) => {
+                if (isSectionHeader(st)) {
+                    return `<li class="pt-2 first:pt-0 pb-1 text-xs font-bold uppercase tracking-[0.14em] text-brass border-b border-bistro-border/60">${escapeHtml(formatSectionHeader(st))}</li>`;
+                }
+                stepNum++;
+                return `
+                    <li class="flex items-start gap-3">
+                        <span class="w-6 h-6 rounded-full bg-bistro-card border border-brass/40 text-yellowtip text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">${stepNum}</span>
+                        <div class="flex-1">${linkifyStepTimers(scaleStepLine(st, cookScale), r.title)}</div>
+                    </li>
+                `;
+            }).join('');
+        }
+
+        function closeDetailModal() {
+            document.getElementById('detail-modal').classList.add('hidden');
+        }
+
+        function editCurrentRecipe() {
+            const r = recipes.find(x => x.id === currentDetailId);
+            if (!r) return;
+            closeDetailModal();
+            openAddModal('manual');
+            document.getElementById('add-modal-title').textContent = 'Edit Recipe';
+            document.getElementById('add-modal-tabs').classList.add('hidden');
+            document.getElementById('m-edit-id').value = r.id;
+            document.getElementById('m-title').value = r.title;
+            document.getElementById('m-category').value = r.category;
+            document.getElementById('m-servings').value = r.servings || '';
+            document.getElementById('m-prep').value = r.prepTime || '';
+            document.getElementById('m-cook').value = r.cookTime || '';
+            document.getElementById('m-hero').value = (r.heroIngredients || []).join(', ');
+            document.getElementById('m-flavors').value = (r.flavorTags || []).join(', ');
+            document.getElementById('m-source').value = r.sourceUrl || '';
+            document.getElementById('m-ingredients').value = (r.ingredients || []).join('\n');
+            document.getElementById('m-steps').value = (r.steps || []).join('\n');
+            document.getElementById('m-notes').value = r.notes || '';
+        }
+
+        function deleteCurrentRecipe() {
+            const r = recipes.find(x => x.id === currentDetailId);
+            if (!r) return;
+            if (!confirm(`Delete "${r.title}" from your recipe book?`)) return;
+            recipes = recipes.filter(x => x.id !== r.id);
+            saveRecipes();
+            closeDetailModal();
+            updateCategoryCounts();
+            buildMoodDropdown();
+            renderRecipes();
+            updatePendingBookmarksBanner();
+            showToast(`Deleted "${r.title}".`, 'info');
+        }
+
+        // =========================================================
+        // COOK MODE & SCREEN WAKE LOCK
+        // =========================================================
+        function openRecipeInCookMode(id) {
+            const r = recipes.find(x => x.id === id);
+            if (!r) return;
+            currentDetailId = id;
+            setCookScale(1);
+            openCookMode();
+        }
+
+        function openCookMode() {
+            const r = recipes.find(x => x.id === currentDetailId);
+            if (!r) return;
+            document.getElementById('cook-title').textContent = r.title;
+            renderCookModeContent();
+            document.getElementById('cook-mode-overlay').classList.remove('hidden');
+            requestWakeLock();
+        }
+
+        function closeCookMode() {
+            document.getElementById('cook-mode-overlay').classList.add('hidden');
+            releaseWakeLock();
+        }
+
+        function renderCookModeContent() {
+            const r = recipes.find(x => x.id === currentDetailId);
+            if (!r) return;
+
+            const ingList = document.getElementById('cook-ingredients-list');
+            ingList.innerHTML = (r.ingredients || []).map((ing, i) => {
+                if (isSectionHeader(ing)) {
+                    return `<li class="pt-3 first:pt-0 pb-1 text-xs font-bold uppercase tracking-[0.14em] text-brass border-b border-brass/30">${escapeHtml(formatSectionHeader(ing))}</li>`;
+                }
+                return `
+                    <li class="flex items-start gap-3 pb-2.5 border-b border-bistro-border/50">
+                        <input type="checkbox" id="cook-ing-${i}" onchange="this.nextElementSibling.classList.toggle('line-through', this.checked); this.nextElementSibling.classList.toggle('opacity-45', this.checked)" class="mt-1.5 w-4 h-4 accent-yellowtip shrink-0 cursor-pointer">
+                        <label for="cook-ing-${i}" class="cursor-pointer leading-snug">${escapeHtml(scaleIngredientLine(ing, cookScale))}</label>
+                    </li>
+                `;
+            }).join('');
+
+            const stepList = document.getElementById('cook-steps-list');
+            let stepNum = 0;
+            stepList.innerHTML = (r.steps || []).map((st) => {
+                if (isSectionHeader(st)) {
+                    return `<li class="pt-2 first:pt-0 pb-1 text-xs font-bold uppercase tracking-[0.14em] text-brass border-b border-brass/30">${escapeHtml(formatSectionHeader(st))}</li>`;
+                }
+                stepNum++;
+                return `
+                    <li onclick="highlightCookStep(this)" class="cook-step-card p-4 rounded-2xl bg-bistro-panel border border-bistro-border hover:border-brass/40 cursor-pointer transition flex items-start gap-3.5 text-base leading-relaxed">
+                        <span class="w-7 h-7 rounded-full brass-gradient font-bold text-xs flex items-center justify-center shrink-0 mt-0.5">${stepNum}</span>
+                        <div class="flex-1 text-ivory/95">${linkifyStepTimers(scaleStepLine(st, cookScale), r.title)}</div>
+                    </li>
+                `;
+            }).join('');
+        }
+
+        function highlightCookStep(el) {
+            document.querySelectorAll('.cook-step-card').forEach(c => c.classList.remove('cook-step-active'));
+            el.classList.add('cook-step-active');
+        }
+
+        async function requestWakeLock() {
+            wakeLockDesired = true;
+            if (!('wakeLock' in navigator)) {
+                updateWakeLockUI(false, 'Unsupported');
+                return;
+            }
+            try {
+                wakeLockSentinel = await navigator.wakeLock.request('screen');
+                updateWakeLockUI(true);
+                wakeLockSentinel.addEventListener('release', () => {
+                    updateWakeLockUI(false);
+                });
+            } catch (e) {
+                updateWakeLockUI(false);
+            }
+        }
+
+        async function releaseWakeLock() {
+            wakeLockDesired = false;
+            if (wakeLockSentinel) {
+                try { await wakeLockSentinel.release(); } catch (e) {}
+                wakeLockSentinel = null;
+            }
+            updateWakeLockUI(false);
+        }
+
+        function toggleWakeLock() {
+            if (wakeLockSentinel) releaseWakeLock();
+            else requestWakeLock();
+        }
+
+        function updateWakeLockUI(active, note) {
+            const dot = document.getElementById('wake-lock-dot');
+            const txt = document.getElementById('wake-lock-text');
+            const btn = document.getElementById('wake-lock-btn');
+            if (!dot || !txt || !btn) return;
+            dot.className = `w-2 h-2 rounded-full ${active ? 'bg-yellowtip shadow-[0_0_8px_#e8ca58]' : 'bg-slatecopy'}`;
+            txt.textContent = note ? `Awake: ${note}` : (active ? 'Awake: ON' : 'Awake: OFF');
+            btn.classList.toggle('border-yellowtip/60', active);
+            btn.classList.toggle('text-yellowtip', active);
+        }
+
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible' && wakeLockDesired && !wakeLockSentinel) {
+                requestWakeLock();
+            }
+        });
+
+        // =========================================================
+        // SMART MULTI-TIMER SYSTEM & AUTO-DETECTION
+        // =========================================================
+        function linkifyStepTimers(stepText, recipeTitle) {
+            const safeHtml = escapeHtml(stepText);
+            const safeTitle = escapeHtml(recipeTitle || 'Kitchen Timer');
+            const timeRx = /\b(\d+(?:\.\d+)?)(?:\s*[-–]\s*(\d+(?:\.\d+)?))?\s*(hours?|hrs?|minutes?|mins?|seconds?|secs?)\b/gi;
+            return safeHtml.replace(timeRx, (match, n1, n2, unit) => {
+                const val = parseFloat(n1);
+                if (!val || val <= 0) return match;
+                const u = unit.toLowerCase();
+                let secs = 0;
+                if (u.startsWith('h')) secs = Math.round(val * 3600);
+                else if (u.startsWith('m')) secs = Math.round(val * 60);
+                else secs = Math.round(val);
+                if (secs <= 0) return match;
+                const keepRinging = secs > 600;
+                return `<button type="button" data-secs="${secs}" data-label="${safeTitle}: ${escapeHtml(match)}" data-repeat="${keepRinging ? '1' : '0'}" onclick="event.stopPropagation(); startTimerFromChip(this)" class="inline-flex items-center gap-1 px-2 py-0.5 mx-0.5 rounded-lg bg-yellowtip/15 hover:bg-yellowtip/25 border border-yellowtip/45 text-yellowtip font-semibold text-xs align-baseline transition">⏱ ${match}</button>`;
+            });
+        }
+
+        function startTimerFromChip(btn) {
+            const secs = parseInt(btn.dataset.secs, 10);
+            const label = btn.dataset.label || 'Timer';
+            const keepRinging = btn.dataset.repeat === '1';
+            createTimer(label, secs, keepRinging);
+            toggleTimerDrawer(true);
+        }
+
+        function createTimer(label, totalSeconds, keepRinging = false) {
+            if (!totalSeconds || totalSeconds <= 0) return;
+            const id = 'tmr-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5);
+            timers.unshift({
+                id,
+                label: label.trim() || 'Kitchen Timer',
+                totalSeconds,
+                remaining: totalSeconds,
+                running: true,
+                finished: false,
+                keepRinging,
+                ringInterval: null
+            });
+            ensureTimerLoop();
+            renderTimers();
+            showToast(`Started timer: ${label} (${keepRinging ? 'Keep Ringing' : 'Chime Once'})`, 'success');
+        }
+
+        function addCustomTimer() {
+            const label = document.getElementById('custom-timer-label').value.trim() || 'Kitchen Timer';
+            const hrs = Math.max(0, parseInt(document.getElementById('custom-timer-hrs').value || '0', 10));
+            const mins = Math.max(0, parseInt(document.getElementById('custom-timer-mins').value || '0', 10));
+            const secs = Math.max(0, parseInt(document.getElementById('custom-timer-secs').value || '0', 10));
+            const total = hrs * 3600 + mins * 60 + secs;
+            if (total <= 0) {
+                showToast('Set a duration greater than 0 seconds.', 'error');
+                return;
+            }
+            const keepRinging = document.getElementById('custom-timer-repeat').checked;
+            createTimer(label, total, keepRinging);
+            document.getElementById('custom-timer-label').value = '';
+        }
+
+        function ensureTimerLoop() {
+            if (timerIntervalId) return;
+            timerIntervalId = setInterval(() => {
+                let anyActive = false;
+                let changed = false;
+                timers.forEach(t => {
+                    if (t.running && !t.finished) {
+                        anyActive = true;
+                        t.remaining = Math.max(0, t.remaining - 1);
+                        changed = true;
+                        if (t.remaining === 0) {
+                            t.running = false;
+                            t.finished = true;
+                            triggerTimerAlert(t);
+                        }
+                    }
+                });
+                if (changed) renderTimers();
+                if (!anyActive && timers.every(t => !t.running)) {
+                    clearInterval(timerIntervalId);
+                    timerIntervalId = null;
+                }
+            }, 1000);
+        }
+
+        function playBrassChime() {
+            try {
+                if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                if (audioCtx.state === 'suspended') audioCtx.resume();
+                const now = audioCtx.currentTime;
+                [523.25, 659.25, 783.99].forEach((freq, i) => {
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(freq, now + i * 0.16);
+                    gain.gain.setValueAtTime(0.001, now + i * 0.16);
+                    gain.gain.exponentialRampToValueAtTime(0.22, now + i * 0.16 + 0.03);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.16 + 0.55);
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.start(now + i * 0.16);
+                    osc.stop(now + i * 0.16 + 0.6);
+                });
+            } catch (e) {}
+        }
+
+        function triggerTimerAlert(t) {
+            playBrassChime();
+            toggleTimerDrawer(true);
+            showToast(`⏱️ Timer finished: ${t.label}`, 'success');
+            if (t.keepRinging) {
+                t.ringInterval = setInterval(() => {
+                    if (!t.finished) {
+                        clearInterval(t.ringInterval);
+                        t.ringInterval = null;
+                        return;
+                    }
+                    playBrassChime();
+                }, 2600);
+            }
+        }
+
+        function formatClock(secs) {
+            const h = Math.floor(secs / 3600);
+            const m = Math.floor((secs % 3600) / 60);
+            const s = secs % 60;
+            const pad = n => String(n).padStart(2, '0');
+            return h > 0 ? `${h}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`;
+        }
+
+        function toggleTimerRun(id) {
+            const t = timers.find(x => x.id === id);
+            if (!t) return;
+            if (t.finished) {
+                stopTimerAlarm(t);
+                t.remaining = t.totalSeconds;
+                t.finished = false;
+                t.running = true;
+            } else {
+                t.running = !t.running;
+            }
+            if (t.running) ensureTimerLoop();
+            renderTimers();
+        }
+
+        function addMinuteToTimer(id) {
+            const t = timers.find(x => x.id === id);
+            if (!t) return;
+            stopTimerAlarm(t);
+            t.finished = false;
+            t.remaining += 60;
+            t.totalSeconds = Math.max(t.totalSeconds, t.remaining);
+            t.running = true;
+            ensureTimerLoop();
+            renderTimers();
+        }
+
+        function toggleTimerRepeatMode(id) {
+            const t = timers.find(x => x.id === id);
+            if (!t) return;
+            t.keepRinging = !t.keepRinging;
+            if (!t.keepRinging) stopTimerAlarm(t);
+            renderTimers();
+        }
+
+        function stopTimerAlarm(t) {
+            if (t && t.ringInterval) {
+                clearInterval(t.ringInterval);
+                t.ringInterval = null;
+            }
+        }
+
+        function removeTimer(id) {
+            const t = timers.find(x => x.id === id);
+            if (t) stopTimerAlarm(t);
+            timers = timers.filter(x => x.id !== id);
+            renderTimers();
+        }
+
+        function toggleTimerDrawer(force) {
+            const drawer = document.getElementById('timer-drawer');
+            const open = typeof force === 'boolean' ? force : drawer.classList.contains('hidden');
+            drawer.classList.toggle('hidden', !open);
+        }
+
+        function renderTimers() {
+            const list = document.getElementById('timer-list');
+            const countEl = document.getElementById('timer-fab-count');
+            const labelEl = document.getElementById('timer-fab-label');
+            const fab = document.getElementById('timer-fab');
+
+            const activeCount = timers.length;
+            countEl.textContent = activeCount;
+            countEl.classList.toggle('hidden', activeCount === 0);
+
+            const ringing = timers.some(t => t.finished && t.ringInterval);
+            fab.classList.toggle('timer-ringing', ringing);
+
+            const nextRunning = timers.find(t => t.running) || timers[0];
+            labelEl.textContent = nextRunning ? formatClock(nextRunning.remaining) : 'Timers';
+
+            if (!timers.length) {
+                list.innerHTML = `<p class="text-xs text-slatecopy text-center py-3">No active timers. Tap any ⏱ time in a recipe or add one below.</p>`;
+                return;
+            }
+
+            list.innerHTML = timers.map(t => `
+                <div class="p-3 rounded-xl bg-bistro-canvas border ${t.finished ? 'border-yellowtip timer-ringing' : 'border-bistro-border'} space-y-2">
+                    <div class="flex items-start justify-between gap-2">
+                        <div class="min-w-0">
+                            <p class="text-xs font-semibold text-ivory truncate">${escapeHtml(t.label)}</p>
+                            <button onclick="toggleTimerRepeatMode('${t.id}')" class="text-[10px] ${t.keepRinging ? 'text-yellowtip' : 'text-slatecopy'} hover:underline mt-0.5">
+                                ${t.keepRinging ? '🔔 Keep Ringing' : '🔕 Chime Once'}
+                            </button>
+                        </div>
+                        <span class="font-mono text-lg font-bold ${t.finished ? 'text-yellowtip' : 'text-ivory'} shrink-0">${formatClock(t.remaining)}</span>
+                    </div>
+                    <div class="flex items-center justify-between gap-1.5">
+                        <div class="flex items-center gap-1.5">
+                            <button onclick="toggleTimerRun('${t.id}')" class="px-2.5 py-1 rounded-lg bg-bistro-card hover:bg-bistro-elevated border border-bistro-border text-[11px] font-semibold text-ivory">
+                                ${t.finished ? '↻ Restart' : (t.running ? '⏸ Pause' : '▶ Resume')}
+                            </button>
+                            <button onclick="addMinuteToTimer('${t.id}')" class="px-2 py-1 rounded-lg bg-bistro-card hover:bg-bistro-elevated border border-bistro-border text-[11px] text-yellowtip">+1m</button>
+                        </div>
+                        <button onclick="removeTimer('${t.id}')" class="px-2 py-1 rounded-lg text-[11px] text-slatecopy hover:text-red-300">
+                            ${t.finished ? 'Dismiss' : '✕'}
+                        </button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // =========================================================
+        // SHOPPING LIST
+        // =========================================================
+        function updateShoppingBadges() {
+            const unchecked = shoppingList.filter(i => !i.checked).length;
+            const el = document.getElementById('sidebar-shop-count');
+            if (el) el.textContent = unchecked;
+        }
+
+        function openAddToShoppingModal(scale = 1) {
+            const r = recipes.find(x => x.id === currentDetailId);
+            if (!r) return;
+            pendingShopScale = scale;
+            const list = document.getElementById('select-shop-list');
+            list.innerHTML = (r.ingredients || []).map((ing) => {
+                if (isSectionHeader(ing)) {
+                    return `<p class="pt-2 first:pt-0 text-[11px] font-bold uppercase tracking-wider text-brass">${escapeHtml(formatSectionHeader(ing))}</p>`;
+                }
+                const scaled = scaleIngredientLine(ing, scale);
+                return `
+                    <label class="flex items-start gap-2.5 p-2.5 rounded-xl bg-bistro-canvas border border-bistro-border cursor-pointer text-xs text-ivory">
+                        <input type="checkbox" checked value="${escapeHtml(scaled)}" class="shop-select-cb mt-0.5 accent-yellowtip">
+                        <span>${escapeHtml(scaled)}</span>
+                    </label>
+                `;
+            }).join('');
+            document.getElementById('select-shop-modal').classList.remove('hidden');
+        }
+
+        function closeSelectShopModal() {
+            document.getElementById('select-shop-modal').classList.add('hidden');
+        }
+
+        function confirmAddToShopping() {
+            const r = recipes.find(x => x.id === currentDetailId);
+            const recipeName = r ? r.title : 'Custom';
+            const checked = Array.from(document.querySelectorAll('.shop-select-cb:checked')).map(cb => cb.value);
+            if (!checked.length) {
+                showToast('Select at least one ingredient.', 'info');
+                return;
+            }
+            checked.forEach(text => {
+                shoppingList.push({
+                    id: 'shop-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+                    text,
+                    recipe: recipeName,
+                    checked: false
+                });
+            });
+            saveShoppingList();
+            updateShoppingBadges();
+            closeSelectShopModal();
+            showToast(`Added ${checked.length} items to Shopping List.`, 'success');
+        }
+
+        function openShoppingModal() {
+            setShoppingView(shoppingView);
+            document.getElementById('shopping-modal').classList.remove('hidden');
+            toggleMobileSidebar(false);
+        }
+
+        function closeShoppingModal() {
+            document.getElementById('shopping-modal').classList.add('hidden');
+        }
+
+        function setShoppingView(view) {
+            shoppingView = view;
+            const cBtn = document.getElementById('shop-view-combined');
+            const gBtn = document.getElementById('shop-view-grouped');
+            cBtn.className = `px-3 py-1 rounded-lg text-xs font-semibold transition ${view === 'combined' ? 'brass-gradient' : 'text-slatecopy hover:text-ivory'}`;
+            gBtn.className = `px-3 py-1 rounded-lg text-xs font-semibold transition ${view === 'grouped' ? 'brass-gradient' : 'text-slatecopy hover:text-ivory'}`;
+            renderShoppingList();
+        }
+
+        function addCustomShoppingItem() {
+            const inp = document.getElementById('custom-shop-input');
+            const text = inp.value.trim();
+            if (!text) return;
+            shoppingList.unshift({
+                id: 'shop-' + Date.now(),
+                text,
+                recipe: 'Extras',
+                checked: false
+            });
+            inp.value = '';
+            saveShoppingList();
+            updateShoppingBadges();
+            renderShoppingList();
+        }
+
+        function toggleShoppingItem(id) {
+            const item = shoppingList.find(i => i.id === id);
+            if (item) {
+                item.checked = !item.checked;
+                saveShoppingList();
+                updateShoppingBadges();
+                renderShoppingList();
+            }
+        }
+
+        function removeShoppingItem(id) {
+            shoppingList = shoppingList.filter(i => i.id !== id);
+            saveShoppingList();
+            updateShoppingBadges();
+            renderShoppingList();
+        }
+
+        function clearCheckedShopping() {
+            shoppingList = shoppingList.filter(i => !i.checked);
+            saveShoppingList();
+            updateShoppingBadges();
+            renderShoppingList();
+        }
+
+        function clearAllShopping() {
+            if (!shoppingList.length || !confirm('Clear your entire shopping list?')) return;
+            shoppingList = [];
+            saveShoppingList();
+            updateShoppingBadges();
+            renderShoppingList();
+        }
+
+        function renderShoppingList() {
+            const body = document.getElementById('shopping-list-body');
+            if (!shoppingList.length) {
+                body.innerHTML = `<p class="text-xs text-slatecopy text-center py-10">Your shopping list is empty. Add ingredients from any recipe or type an extra item above.</p>`;
+                return;
+            }
+
+            const renderRow = (item) => `
+                <div class="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-bistro-canvas border border-bistro-border">
+                    <label class="flex items-start gap-2.5 flex-1 cursor-pointer text-xs">
+                        <input type="checkbox" ${item.checked ? 'checked' : ''} onchange="toggleShoppingItem('${item.id}')" class="mt-0.5 accent-yellowtip">
+                        <span class="${item.checked ? 'line-through text-slatecopy' : 'text-ivory'}">${escapeHtml(item.text)}</span>
+                    </label>
+                    <button onclick="removeShoppingItem('${item.id}')" class="text-slatecopy hover:text-red-300 text-xs px-1">✕</button>
+                </div>
+            `;
+
+            if (shoppingView === 'combined') {
+                body.innerHTML = shoppingList.map(renderRow).join('');
+            } else {
+                const groups = new Map();
+                shoppingList.forEach(item => {
+                    const g = item.recipe || 'Extras';
+                    if (!groups.has(g)) groups.set(g, []);
+                    groups.get(g).push(item);
+                });
+                body.innerHTML = [...groups.entries()].map(([name, items]) => `
+                    <div class="mb-4">
+                        <p class="text-[11px] font-bold uppercase tracking-wider text-brass mb-1.5">${escapeHtml(name)}</p>
+                        <div class="space-y-1.5">${items.map(renderRow).join('')}</div>
+                    </div>
+                `).join('');
+            }
+        }
+
+        function formatShoppingText() {
+            return shoppingList.map(i => `${i.checked ? '[x]' : '[ ]'} ${i.text}${i.recipe ? ` (${i.recipe})` : ''}`).join('\n');
+        }
+
+        function copyShoppingList() {
+            if (!shoppingList.length) return;
+            const txt = formatShoppingText();
+            if (navigator.clipboard?.writeText) {
+                navigator.clipboard.writeText(txt).then(() => showToast('Shopping list copied!', 'success')).catch(() => { copyTextFallback(txt); showToast('Shopping list copied!', 'success'); });
+            } else {
+                copyTextFallback(txt);
+                showToast('Shopping list copied!', 'success');
+            }
+        }
+
+        function exportShoppingTxt() {
+            if (!shoppingList.length) return;
+            downloadFile('shopping_list.txt', formatShoppingText());
+        }
+
+        // =========================================================
+        // EXPORT & PUBLISH TOOLS (.TXT, PDF BOOK, JSON, FULL GITHUB HTML)
+        // =========================================================
+        function formatRecipeAsText(r) {
+            let stepNum = 0;
+            return [
+                r.title.toUpperCase(),
+                '='.repeat(r.title.length),
+                `Category: ${r.category} | Servings: ${r.servings || 'N/A'} | Prep: ${r.prepTime || '-'} | Cook: ${r.cookTime || '-'}`,
+                r.sourceUrl ? `Source: ${r.sourceUrl}` : '',
+                '',
+                'INGREDIENTS:',
+                ...(r.ingredients || []).map(i => isSectionHeader(i) ? `\n[${formatSectionHeader(i)}]` : `- ${i}`),
+                '',
+                'METHOD:',
+                ...(r.steps || []).map(s => isSectionHeader(s) ? `\n[${formatSectionHeader(s)}]` : `${++stepNum}. ${s}`),
+                r.notes ? `\nCHEF'S NOTES:\n${r.notes}` : ''
+            ].filter(line => line !== null && line !== undefined).join('\n');
+        }
+
+        function exportSingleTxt() {
+            const r = recipes.find(x => x.id === currentDetailId);
+            if (!r) return;
+            const slug = r.title.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
+            downloadFile(`${slug || 'recipe'}.txt`, formatRecipeAsText(r));
+            showToast(`Exported ${r.title} as .TXT`, 'success');
+        }
+
+        function exportAllTxt() {
+            if (!recipes.length) return;
+            const all = recipes.map(formatRecipeAsText).join('\n\n' + '-'.repeat(60) + '\n\n');
+            downloadFile('my_recipe_book.txt', all);
+            showToast(`Exported all ${recipes.length} recipes as .TXT`, 'success');
+        }
+
+        function printRecipeBook() {
+            const area = document.getElementById('print-book-area');
+            const toc = recipes.map((r, i) => `<li class="flex justify-between border-b border-dotted border-gray-300 py-1"><span>${i + 1}. ${escapeHtml(r.title)}</span><span class="text-gray-500 text-xs">${escapeHtml(r.category)}</span></li>`).join('');
+            const pages = recipes.map(r => {
+                const ingHtml = (r.ingredients || []).map(i =>
+                    isSectionHeader(i)
+                        ? `<li class="list-none -ml-5 pt-2 font-semibold uppercase text-xs tracking-wider text-gray-700">${escapeHtml(formatSectionHeader(i))}</li>`
+                        : `<li>${escapeHtml(i)}</li>`
+                ).join('');
+                let sNum = 0;
+                const stepHtml = (r.steps || []).map(s =>
+                    isSectionHeader(s)
+                        ? `<li class="list-none -ml-5 pt-2 font-semibold uppercase text-xs tracking-wider text-gray-700">${escapeHtml(formatSectionHeader(s))}</li>`
+                        : `<li value="${++sNum}">${escapeHtml(s)}</li>`
+                ).join('');
+                return `
+                <section class="print-page-break py-6">
+                    <p class="text-xs uppercase tracking-widest text-gray-500">${escapeHtml(r.category)}</p>
+                    <h2 class="font-serif text-3xl font-bold mt-1 mb-2">${escapeHtml(r.title)}</h2>
+                    <p class="text-xs text-gray-600 mb-6">${escapeHtml([r.servings, r.prepTime ? 'Prep: ' + r.prepTime : '', r.cookTime ? 'Cook: ' + r.cookTime : ''].filter(Boolean).join(' · '))}</p>
+                    <h3 class="font-serif text-lg font-bold mb-2">Ingredients</h3>
+                    <ul class="list-disc pl-5 space-y-1 text-sm mb-6">${ingHtml}</ul>
+                    <h3 class="font-serif text-lg font-bold mb-2">Method</h3>
+                    <ol class="list-decimal pl-5 space-y-2 text-sm">${stepHtml}</ol>
+                    ${r.notes ? `<div class="mt-6 p-3 border border-gray-300 rounded text-xs"><strong>Chef's Notes:</strong> ${escapeHtml(r.notes)}</div>` : ''}
+                </section>`;
+            }).join('');
+
+            area.innerHTML = `
+                <section class="py-16 text-center">
+                    <p class="text-xs uppercase tracking-[0.25em] text-gray-500">Personal Kitchen Collection · UK Metric</p>
+                    <h1 class="font-serif text-5xl font-bold mt-3 mb-4">My Recipe Book</h1>
+                    <p class="text-sm text-gray-600">${recipes.length} Recipes</p>
+                </section>
+                <section class="print-page-break py-6">
+                    <h2 class="font-serif text-2xl font-bold mb-4">Table of Contents</h2>
+                    <ul class="space-y-1 text-sm">${toc}</ul>
+                </section>
+                ${pages}
+            `;
+            window.print();
+        }
+
+        function exportJsonBackup() {
+            const payload = { version: 2, exportedAt: new Date().toISOString(), recipes, shoppingList };
+            downloadFile('recipe_book_backup.json', JSON.stringify(payload, null, 2), 'application/json');
+            showToast(`Saved JSON backup (${recipes.length} recipes).`, 'success');
+        }
+
+        function importJsonBackup(event) {
+            const file = event.target.files?.[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const data = JSON.parse(e.target.result);
+                    const list = Array.isArray(data) ? data : (data.recipes || []);
+                    let added = 0;
+                    let skipped = 0;
+                    list.forEach(item => {
+                        if (!item || !item.title) return;
+                        if (findDuplicateRecipe(item.title, item.sourceUrl)) {
+                            skipped++;
+                            return;
+                        }
+                        recipes.unshift(convertRecipeToUK(item));
+                        added++;
+                    });
+                    if (Array.isArray(data.shoppingList) && !shoppingList.length) {
+                        shoppingList = data.shoppingList;
+                        saveShoppingList();
+                        updateShoppingBadges();
+                    }
+                    saveRecipes();
+                    updateCategoryCounts();
+                    buildMoodDropdown();
+                    renderRecipes();
+                    updatePendingBookmarksBanner();
+                    showToast(`Restored ${added} recipes in UK Metric (${skipped} duplicates skipped).`, 'success');
+                } catch (err) {
+                    showToast('Invalid JSON backup file.', 'error');
+                }
+                event.target.value = '';
+            };
+            reader.readAsText(file);
+        }
+
+        function buildStandaloneHTML() {
+            const docClone = document.documentElement.cloneNode(true);
+            // Reset dynamic DOM areas so exported file opens cleanly
+            const resetIds = ['recipe-grid', 'timer-list', 'shopping-list-body', 'toast-container', 'print-book-area', 'bookmark-list'];
+            resetIds.forEach(id => {
+                const el = docClone.querySelector('#' + id);
+                if (el) el.innerHTML = '';
+            });
+            ['add-modal', 'detail-modal', 'cook-mode-overlay', 'shopping-modal', 'select-shop-modal', 'settings-modal', 'timer-drawer', 'mood-dropdown-panel'].forEach(id => {
+                const el = docClone.querySelector('#' + id);
+                if (el) el.classList.add('hidden');
+            });
+            // Strip any personal API key value from input
+            const keyInput = docClone.querySelector('#settings-api-key');
+            if (keyInput) keyInput.value = '';
+
+            // Bake all current recipes directly into #baked-recipes-data
+            const bakedEl = docClone.querySelector('#baked-recipes-data');
+            if (bakedEl) {
+                bakedEl.textContent = JSON.stringify(recipes).replace(/<\/script/gi, '<\\/script');
+            }
+            return '<!DOCTYPE html>\n' + docClone.outerHTML;
+        }
+
+        function exportStandaloneHTML() {
+            const html = buildStandaloneHTML();
+            downloadFile('index.html', html, 'text/html;charset=utf-8');
+            showToast(`Exported full GitHub app (index.html) with ${recipes.length} recipes baked in!`, 'success');
+        }
+
+        function copyStandaloneHTML() {
+            const html = buildStandaloneHTML();
+            if (navigator.clipboard?.writeText) {
+                navigator.clipboard.writeText(html)
+                    .then(() => showToast(`Copied full app code (${recipes.length} recipes baked in) — paste into GitHub index.html!`, 'success'))
+                    .catch(() => { copyTextFallback(html); showToast(`Copied full app code (${recipes.length} recipes baked in)!`, 'success'); });
+            } else {
+                copyTextFallback(html);
+                showToast(`Copied full app code (${recipes.length} recipes baked in)!`, 'success');
+            }
+        }
+
+        // =========================================================
+        // INIT
+        // =========================================================
+        window.onload = function () {
+            loadState();
+            updateNavHighlight();
+            updateCategoryCounts();
+            setSearchMode('main');
+            buildMoodDropdown();
+            renderRecipes();
+            updatePendingBookmarksBanner();
+            updateShoppingBadges();
+            renderTimers();
+        };
+    </script>
+</body>
+</html>
